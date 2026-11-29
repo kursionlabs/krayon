@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::fmt::Writer;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
@@ -629,7 +630,7 @@ fn heading_slug(&cx: Domain!['k], text: Str['k]) -> Str['k] {
         } else if c == b' ' || c == b'\t' || c == b'-' || c == b'_' { pending_dash = true; }
         i = i + 1usize;
     }
-    if written { out.save(&cx) } else { out.destroy(); lit(&cx, "section") }
+    if written { out.save(&cx) } else { out.dispose(); lit(&cx, "section") }
 }
 
 forall 'k.
@@ -644,7 +645,7 @@ fn heading(&cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], leve
         match text.find(&cx, lit(&cx, " {"), 0usize) {
             Some(marker) => {
                 let attrs = text.slice(marker + 2usize, text.len() - 1usize);
-                if attrs.is_empty() { classes.destroy(); out.destroy(); return Result::Err.(lit(&cx, "empty heading attributes")); }
+                if attrs.is_empty() { classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "empty heading attributes")); }
                 text = text.slice(0usize, marker);
                 var pos = 0usize;
                 while pos < attrs.len() {
@@ -655,10 +656,10 @@ fn heading(&cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], leve
                         let token = attrs.slice(pos, end);
                         let value = token.slice(1usize, token.len());
                         if (at(&cx, token, 0usize) != b'#' && at(&cx, token, 0usize) != b'.') || !attr_name(&cx, value) {
-                            classes.destroy(); out.destroy(); return Result::Err.(lit(&cx, "invalid heading attribute"));
+                            classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "invalid heading attribute"));
                         }
                         if at(&cx, token, 0usize) == b'#' {
-                            if !id.is_empty() { classes.destroy(); out.destroy(); return Result::Err.(lit(&cx, "duplicate heading ID attribute")); }
+                            if !id.is_empty() { classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "duplicate heading ID attribute")); }
                             id = value;
                         } else {
                             if has_class { classes = classes.write_byte(b' '); }
@@ -674,7 +675,7 @@ fn heading(&cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], leve
     }
     let plain = heading_text(&cx, text);
     if !id.is_empty() {
-        if ids.contains(&cx, id) { classes.destroy(); out.destroy(); return Result::Err.(lit(&cx, "duplicate heading ID")); }
+        if ids.contains(&cx, id) { classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "duplicate heading ID")); }
     } else {
         let slug = heading_slug(&cx, plain);
         id = slug;
@@ -1035,7 +1036,7 @@ fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                 rendered_source: body_source, segments: Option::Some.(segments), track_sources: links.track_sources };
             let inner = match render_blocks(&cx, body_source, body_links, ids, headings, depth + 1usize, !loose) {
                 Ok(html) => html,
-                Err(message) => { out.destroy(); return Result::Err.(message); },
+                Err(message) => { out.dispose(); return Result::Err.(message); },
             };
             out = out.write_static("<li>").put(inner).write_static("</li>\n");
         }
@@ -1209,7 +1210,7 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 rendered_source: quoted_source, segments: Option::Some.(segments), track_sources: links.track_sources };
             let inner = match render_blocks(&cx, quoted_source, quote_links, ids, headings, depth + 1usize, false) {
                 Ok(html) => html,
-                Err(message) => { out.destroy(); return Result::Err.(message); },
+                Err(message) => { out.dispose(); return Result::Err.(message); },
             };
             out = out.write_static("<blockquote>\n").put(inner).write_static("</blockquote>\n");
         } else if starts(&cx, line, "<") {
@@ -1240,7 +1241,7 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
             let (list, after_list) = match render_list(&cx, source, line_start,
                 links, ids, headings, depth) {
                 Ok(rendered) => rendered,
-                Err(message) => { out.destroy(); return Result::Err.(message); },
+                Err(message) => { out.dispose(); return Result::Err.(message); },
             };
             out = out.put(list);
             pos = after_list;

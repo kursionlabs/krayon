@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::fmt::Writer;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
@@ -963,5 +964,5 @@ fn validate(&cx: Domain!['k], documents: ArenaVec[Document['k], 'k], stylesheets
         i = i + 1usize;
     }
     if count > 0usize { Result::Err.(errors) }
-    else { errors.destroy(); Result::Ok.(()) }
+    else { errors.dispose(); Result::Ok.(()) }
 }

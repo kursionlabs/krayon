@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::fmt::Writer;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
@@ -424,7 +425,7 @@ fn attribute_text(&cx: Domain!['k], raw: Str['k]) -> Result[Str['k], Error] {
         if byte(&cx, raw, i) == b'&' {
             let next = match reference(&cx, raw, i) {
                 Ok(next) => next,
-                Err(error) => { out.destroy(); return Result::Err.(error); },
+                Err(error) => { out.dispose(); return Result::Err.(error); },
             };
             out = append_reference(&cx, out, raw, i, next);
             i = next;

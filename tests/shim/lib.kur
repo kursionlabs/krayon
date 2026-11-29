@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::arena::Domain!;
 use std::option::{Option, Result};
 use std::process::{Args, hash_seed};
@@ -61,6 +62,6 @@ fn main(args: Args) -> i32 {
         Option::Some(bytes) => check(&cx, Str::from_static(&cx, bytes)),
         Option::None => 1i32,
     };
-    cx.destroy();
+    cx.dispose();
     code
 }

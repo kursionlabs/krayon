@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::arena::Domain!;
 use std::collections::arena_map::ArenaMap;
 use std::option::Result;
@@ -49,6 +50,6 @@ fn main() -> i32 {
         start_comment && in_comment && end_comment && !ended && quoted && !quoted_comment && fenced {
         0i32
     } else { 1i32 };
-    cx.destroy();
+    cx.dispose();
     result
 }

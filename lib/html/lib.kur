@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::collections::arena_map::ArenaMap;
@@ -416,14 +417,14 @@ forall 'k.
 fn json_value(&cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize)
     -> Result[Buffer!, Str['k]] {
     if depth >= 64usize {
-        out.destroy(); return Result::Err.(lit(&cx, "JSON value nested too deeply"));
+        out.dispose(); return Result::Err.(lit(&cx, "JSON value nested too deeply"));
     }
     match value {
         TomlValue::String(text) => Result::Ok.(escape_json(&cx, out.write_byte(b'"'), text).write_byte(b'"')),
         TomlValue::Integer(number) => Result::Ok.(out.put(number)),
         TomlValue::Float(number) => {
             if !number.is_finite() {
-                out.destroy(); return Result::Err.(lit(&cx, "JSON cannot represent NaN or infinity"));
+                out.dispose(); return Result::Err.(lit(&cx, "JSON cannot represent NaN or infinity"));
             }
             Result::Ok.(f"{number}".write(out))
         },
@@ -461,7 +462,7 @@ fn json_value(&cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
                 out = escape_json(&cx, out.write_byte(b'"'), key).write_static("\":");
                 let field = match table.get(&cx, key) {
                     Some(found) => found,
-                    None => { out.destroy(); return Result::Err.(lit(&cx, "JSON table key disappeared")); },
+                    None => { out.dispose(); return Result::Err.(lit(&cx, "JSON table key disappeared")); },
                 };
                 out = match json_value(&cx, out, field, depth + 1usize) {
                     Ok(next) => next,
@@ -793,7 +794,7 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     while pos < source.len() {
         if byte(&cx, source, pos) == b'{' && byte(&cx, source, pos + 1usize) == b'{' {
             match source.find(&cx, lit(&cx, "}}"), pos + 2usize) {
-                None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                     first_line, first_column, lit(&cx, "unclosed variable"))); },
                 Some(end) => {
                     if active {
@@ -805,14 +806,14 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                                 None => lit(&cx, ""),
                             };
                             if origin.is_empty() {
-                                out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                     first_line, first_column, lit(&cx, "absolute_url requires origin in krayon.toml")));
                             }
                         }
                         if expr.ends_with(&cx, lit(&cx, " | json")) {
                             let json = match format { TemplateFormat::Json => true, _ => false };
                             if !json {
-                                out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                     first_line, first_column, lit(&cx, "json filter requires a JSON template")));
                             }
                             let field = expr.slice(0usize, expr.len() - 7usize).trim(&cx);
@@ -830,7 +831,7 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                             };
                             let value = match value {
                                 Some(found) => found,
-                                None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                     first_line, first_column, expr)); },
                             };
                             out = match json_value(&cx, out, value, 0usize) {
@@ -840,13 +841,13 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                             };
                         } else {
                             match resolve(&cx, site, collections, page, bindings, expr, content) {
-                                None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                     first_line, first_column, expr)); },
                                 Some(value) => {
                                     if expr.ends_with(&cx, lit(&cx, " | safe")) { out = out.write(&cx, value); }
                                     else {
                                         if xml && !valid_xml(&cx, value) {
-                                            out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                            out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                                 first_line, first_column, lit(&cx, "XML value contains an invalid control character")));
                                         }
                                         out = escape_value(&cx, out, value, format);
@@ -860,7 +861,7 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
             }
         } else if byte(&cx, source, pos) == b'{' && byte(&cx, source, pos + 1usize) == b'%' {
             match source.find(&cx, lit(&cx, "%}"), pos + 2usize) {
-                None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                     first_line, first_column, lit(&cx, "unclosed directive"))); },
                 Some(end) => {
                     let directive = source.slice(pos + 2usize, end).trim(&cx);
@@ -871,10 +872,10 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                         active = matched;
                     } else if directive.is(&cx, "else") {
                         match stack.pop(&cx) {
-                            None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                 first_line, first_column, lit(&cx, "else without if"))); },
                             Some(frame) => {
-                                if frame.else_seen { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                if frame.else_seen { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                     first_line, first_column, lit(&cx, "duplicate else"))); }
                                 active = frame.parent && !frame.matched;
                                 stack.push(&cx, Frame.{ parent: frame.parent, matched: frame.matched, else_seen: true, opening: frame.opening });
@@ -882,7 +883,7 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                         }
                     } else if directive.is(&cx, "endif") {
                         match stack.pop(&cx) {
-                            None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                 first_line, first_column, lit(&cx, "endif without if"))); },
                             Some(frame) => { active = frame.parent; },
                         }
@@ -890,22 +891,22 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                         let clause = directive.slice(4usize, directive.len());
                         let separator = match clause.find(&cx, lit(&cx, " in "), 0usize) {
                             Some(at) => at,
-                            None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                 first_line, first_column, directive)); },
                         };
                         let name = clause.slice(0usize, separator).trim(&cx);
                         let items = clause.slice(separator + 4usize, clause.len()).trim(&cx);
-                        if !valid_name(&cx, name) { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                        if !valid_name(&cx, name) { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                             first_line, first_column, directive)); }
                         let (body_end, tag_end) = match find_endfor(&cx, source, after) {
                             Some(positions) => positions,
-                            None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                 first_line, first_column, lit(&cx, "unclosed for"))); },
                         };
                         if active {
                             let values = match query_array(&cx, site, collections, page, bindings, items) {
                                 Ok(array) => array,
-                                Err(message) => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                Err(message) => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                     first_line, first_column, message)); },
                             };
                             let (line, column) = position(&cx, source, after, first_line, first_column);
@@ -923,7 +924,7 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                                 let popped_loop = bindings.pop(&cx);
                                 match part {
                                     Ok(html) => { out = out.put(html); },
-                                    Err(message) => { out.destroy(); return Result::Err.(message); },
+                                    Err(message) => { out.dispose(); return Result::Err.(message); },
                                 }
                                 i = i + 1usize;
                             }
@@ -933,29 +934,29 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                         let operand = directive.slice(8usize, directive.len()).trim(&cx);
                         let name = match literal(&cx, operand) {
                             Some(path) => path,
-                            None => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                 first_line, first_column, directive)); },
                         };
                         if !name.ends_with(&cx, format_extension(&cx, format)) {
-                            out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                            out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                 first_line, first_column, include_error(&cx, name, "wrong suffix for template format")));
                         }
                         if !include_name(&cx, name) {
-                            out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                            out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                 first_line, first_column, include_error(&cx, name, "unsafe path")));
                         }
                         if active {
                             var i = 0usize;
                             while i < includes.len(&cx) {
                                 if includes.at(&cx, i).eq(&cx, name) {
-                                    out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                    out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                         first_line, first_column, include_error(&cx, name, "cyclic include")));
                                 }
                                 i = i + 1usize;
                             }
                             let partial = match include_source(&cx, root, name) {
                                 Ok(source) => source,
-                                Err(message) => { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                                Err(message) => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                                     first_line, first_column, message)); },
                             };
                             includes.push(&cx, name);
@@ -966,16 +967,16 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                             match part {
                                 Ok(html) => { out = out.put(html); },
                                 Err(message) => {
-                                    out.destroy();
+                                    out.dispose();
                                     return Result::Err.(template_error(&cx, file, source, pos, first_line, first_column,
                                         Buffer!::new().write_static("include ").write(&cx, message).save(&cx)));
                                 },
                             }
                         }
                     } else if directive.is(&cx, "endfor") {
-                        out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                        out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                             first_line, first_column, lit(&cx, "endfor without for")));
-                    } else { out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                    } else { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                         first_line, first_column, directive)); }
                     pos = after;
                 },
@@ -983,7 +984,7 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
         } else {
             if active {
                 if xml && !valid_xml_byte(byte(&cx, source, pos)) {
-                    out.destroy(); return Result::Err.(template_error(&cx, file, source, pos,
+                    out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
                         first_line, first_column, lit(&cx, "XML template contains an invalid control character")));
                 }
                 out = out.write_byte(byte(&cx, source, pos));
@@ -993,7 +994,7 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     }
     if stack.len(&cx) != 0usize {
         let opening = stack.at(&cx, stack.len(&cx) - 1usize).opening;
-        out.destroy(); Result::Err.(template_error(&cx, file, source, opening,
+        out.dispose(); Result::Err.(template_error(&cx, file, source, opening,
             first_line, first_column, lit(&cx, "unclosed if")))
     }
     else { Result::Ok.(out) }

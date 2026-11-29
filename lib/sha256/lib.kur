@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::fmt::Writer;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
@@ -229,9 +230,9 @@ fn digest_file(&cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error] {
         let count = match &opened.read_exact(&chunk, 65536usize) {
             Ok(n) => n,
             Err(e) => {
-                chunk.destroy();
+                chunk.dispose();
                 let closed = opened.finish();
-                match closed { Ok(rest) => rest.destroy(), Err(e) => (), }
+                match closed { Ok(rest) => rest.dispose(), Err(e) => (), }
                 return Result::Err.(e);
             },
         };
@@ -243,9 +244,9 @@ fn digest_file(&cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error] {
             if count < 65536usize { going = false; }
         }
     }
-    chunk.destroy();
+    chunk.dispose();
     match opened.finish() {
-        Ok(rest) => { rest.destroy(); Result::Ok.(finish_hash(&cx, hash)) },
+        Ok(rest) => { rest.dispose(); Result::Ok.(finish_hash(&cx, hash)) },
         Err(e) => Result::Err.(e),
     }
 }

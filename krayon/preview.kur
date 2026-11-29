@@ -1,4 +1,5 @@
 //! Builds a private local preview and serves it until the listener joins.
+use std::dispose::Disposable;
 use std::fmt::Writer;
 use server::{Server!, static_files};
 use site::{build_preview, clean_after_error, real_path, remove_tree};
@@ -28,7 +29,7 @@ fn workspace(&cx: Domain!['k]) -> Result[Str['k], Buffer!] {
     let len = &template.len() - 1;
     let path = unsafe mkdtemp(unsafe &template.as_ptr());
     if is_null(path) {
-        template.destroy();
+        template.dispose();
         return Result::Err.(f"krayon: cannot create preview workspace\n");
     }
     Result::Ok.(template.truncate(len).save(&cx))
@@ -40,7 +41,7 @@ fn run_server(&cx: Domain!['k], server: Server!, temporary: Str['k],
     var server = server;
     var directory = Buffer!::new().write(&cx, temporary).write_static("/site").write_byte(0);
     let status = unsafe uv_chdir(unsafe &directory.as_ptr());
-    directory.destroy();
+    directory.dispose();
     if status < 0 {
         server.stop();
         return Result::Err.(f"krayon: cannot enter preview output (libuv error {status})\n");

@@ -1,3 +1,4 @@
+use std::dispose::Disposable;
 use std::fmt::Writer;
 use package::preview;
 use std::arena::Domain!;
@@ -31,14 +32,14 @@ fn main(args: Args) -> i32 {
     if !command.is(&cx, "build") && !command.is(&cx, "check")
         && !command.is(&cx, "routes") && !command.is(&cx, "init") && !command.is(&cx, "preview") {
         usage();
-        cx.destroy();
+        cx.dispose();
         return 2i32;
     }
     var root = Str::from_static(&cx, ".");
     if command.is(&cx, "init") {
         if args.len() > 3usize {
             usage();
-            cx.destroy();
+            cx.dispose();
             return 2i32;
         }
         if args.len() == 3usize {
@@ -48,13 +49,13 @@ fn main(args: Args) -> i32 {
             };
             if argument.is_empty() || argument.byte_or_zero(&cx, 0usize) == b'-' {
                 usage();
-                cx.destroy();
+                cx.dispose();
                 return 2i32;
             }
             root = argument;
         }
         let result = init(&cx, root);
-        cx.destroy();
+        cx.dispose();
         return match result {
             Ok(nothing) => match print(Buffer!::new().write_static("Krayon site created\n")) {
                 Ok(nothing) => 0i32,
@@ -83,7 +84,7 @@ fn main(args: Args) -> i32 {
             let number = parse_u64(&cx, value).unwrap_or(u64::MAX);
             if number > u16::MAX as u64 {
                 eprint(f"krayon: --port expects a number from 0 to 65535\n");
-                cx.destroy();
+                cx.dispose();
                 return 2;
             }
             port = Option::Some.(number as u16);
@@ -92,7 +93,7 @@ fn main(args: Args) -> i32 {
             i = i + 1usize;
             if i >= args.len() {
                 usage();
-                cx.destroy();
+                cx.dispose();
                 return 2i32;
             }
             overlay = match args.bytes(i) {
@@ -101,7 +102,7 @@ fn main(args: Args) -> i32 {
             };
             if overlay.is_empty() || overlay.byte_or_zero(&cx, 0usize) == b'-' {
                 usage();
-                cx.destroy();
+                cx.dispose();
                 return 2i32;
             }
             have_overlay = true;
@@ -111,7 +112,7 @@ fn main(args: Args) -> i32 {
             have_root = true;
         } else {
             usage();
-            cx.destroy();
+            cx.dispose();
             return 2i32;
         }
         i = i + 1usize;
@@ -122,7 +123,7 @@ fn main(args: Args) -> i32 {
                 else { routes_with_overlay(&cx, root, overlay, include_drafts) }
         } else if json { routes_json_with_drafts(&cx, root, include_drafts) }
             else { routes_with_drafts(&cx, root, include_drafts) };
-        cx.destroy();
+        cx.dispose();
         return match result {
             Ok(listing) => match print(listing) {
                 Ok(nothing) => 0i32,
@@ -139,7 +140,7 @@ fn main(args: Args) -> i32 {
             else { check_with_drafts(&cx, root, include_drafts) }
     } else if have_overlay { build_with_overlay(&cx, root, overlay, include_drafts) }
         else { build_with_drafts(&cx, root, include_drafts) };
-    cx.destroy();
+    cx.dispose();
     match result {
         Ok(nothing) => 0i32,
         Err(message) => { eprint(message); 1i32 },
