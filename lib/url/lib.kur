@@ -6,10 +6,10 @@ use std::str::Str;
 // Site URLs are stored without the deployment prefix. Keep fragment,
 // relative, protocol-relative, and external links as written.
 forall 'k.
-fn prefix(&cx: Domain!['k], base: Str['k], target: Str['k]) -> Str['k] {
+fn prefix(&mut cx: Domain!['k], base: Str['k], target: Str['k]) -> Str['k] {
     if base.is_empty() || target.is_empty() || target.byte_or_zero(&cx, 0usize) != b'/'
         || target.byte_or_zero(&cx, 1usize) == b'/' { return target; }
-    Buffer!::new().write(&cx, base).write(&cx, target).save(&cx)
+    Buffer!::new().write(&cx, base).write(&cx, target).save(&mut cx)
 }
 
 fn letter_or_digit(c: u8) -> bool {
@@ -17,16 +17,16 @@ fn letter_or_digit(c: u8) -> bool {
 }
 
 forall 'k.
-fn valid_origin(&cx: Domain!['k], value: Str['k]) -> bool {
-    let start = if value.starts_with(&cx, Str::from_static(&cx, "https://")) { 8usize }
-        else if value.starts_with(&cx, Str::from_static(&cx, "http://")) { 7usize }
+fn valid_origin(&mut cx: Domain!['k], value: Str['k]) -> bool {
+    let start = if value.starts_with(&cx, Str::from_static(&mut cx, "https://")) { 8usize }
+        else if value.starts_with(&cx, Str::from_static(&mut cx, "http://")) { 7usize }
         else { return false; };
     if start >= value.len() { return false; }
-    var i = start;
+    let mut i = start;
     if value.byte_or_zero(&cx, i) == b'[' {
         i = i + 1usize;
         let host_start = i;
-        var colons = 0usize;
+        let mut colons = 0usize;
         while i < value.len() && value.byte_or_zero(&cx, i) != b']' {
             let c = value.byte_or_zero(&cx, i);
             let hex = (c >= b'0' && c <= b'9') || (c >= b'a' && c <= b'f') || (c >= b'A' && c <= b'F');
@@ -37,7 +37,7 @@ fn valid_origin(&cx: Domain!['k], value: Str['k]) -> bool {
         if i == value.len() || i == host_start || colons < 2usize { return false; }
         i = i + 1usize;
     } else {
-        var label_start = i;
+        let mut label_start = i;
         while i < value.len() && value.byte_or_zero(&cx, i) != b':' {
             let c = value.byte_or_zero(&cx, i);
             if c == b'.' {
@@ -52,7 +52,7 @@ fn valid_origin(&cx: Domain!['k], value: Str['k]) -> bool {
     if i == value.len() { return true; }
     i = i + 1usize;
     if i == value.len() { return false; }
-    var port = 0usize;
+    let mut port = 0usize;
     while i < value.len() {
         let c = value.byte_or_zero(&cx, i);
         if c < b'0' || c > b'9' { return false; }
@@ -64,8 +64,8 @@ fn valid_origin(&cx: Domain!['k], value: Str['k]) -> bool {
 }
 
 forall 'k.
-fn absolute(&cx: Domain!['k], origin: Str['k], base: Str['k], target: Str['k]) -> Str['k] {
+fn absolute(&mut cx: Domain!['k], origin: Str['k], base: Str['k], target: Str['k]) -> Str['k] {
     if target.is_empty() || target.byte_or_zero(&cx, 0usize) != b'/'
         || target.byte_or_zero(&cx, 1usize) == b'/' { return target; }
-    Buffer!::new().write(&cx, origin).write(&cx, prefix(&cx, base, target)).save(&cx)
+    Buffer!::new().write(&cx, origin).write(&cx, prefix(&mut cx, base, target)).save(&mut cx)
 }

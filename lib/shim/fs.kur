@@ -21,7 +21,7 @@ exposed struct CreateDirError {
 }
 
 forall 'k.
-fn ensure_component(&cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError['k]] {
+fn ensure_component(&mut cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError['k]] {
     if path.is_empty() { return Result::Ok.(()); }
     match metadata(&cx, path) {
         Ok(info) => match info.kind {
@@ -52,11 +52,11 @@ fn ensure_component(&cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirErro
 /// symlink to a file fails with `NotDirectory`. The function checks each
 /// component in order; another process may still change one between calls.
 forall 'k.
-fn create_dir_all(&cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError['k]] {
-    var i = 1usize;
+fn create_dir_all(&mut cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError['k]] {
+    let mut i = 1usize;
     while i < path.len() {
-        if path.byte_or_zero(&cx, i) == b'/' { ensure_component(&cx, path.slice(0usize, i))?; }
+        if path.byte_or_zero(&cx, i) == b'/' { ensure_component(&mut cx, path.slice(0usize, i))?; }
         i = i + 1usize;
     }
-    ensure_component(&cx, path)
+    ensure_component(&mut cx, path)
 }

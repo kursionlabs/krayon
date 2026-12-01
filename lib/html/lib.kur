@@ -49,23 +49,23 @@ struct Group {
 }
 
 forall 'k.
-fn lit(&cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&cx, text) }
+fn lit(&mut cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&mut cx, text) }
 
 forall 'k.
-fn byte(&cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx, i) }
+fn byte(&mut cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx, i) }
 
 forall 'k.
-fn starts(&cx: Domain!['k], text: Str['k], prefix: Str['static]) -> bool {
-    text.starts_with(&cx, lit(&cx, prefix))
+fn starts(&mut cx: Domain!['k], text: Str['k], prefix: Str['static]) -> bool {
+    text.starts_with(&cx, lit(&mut cx, prefix))
 }
 
 forall 'k.
-fn position(&cx: Domain!['k], source: Str['k], offset: usize, first_line: usize, first_column: usize) -> (usize, usize) {
-    var line = first_line;
-    var column = first_column;
-    var i = 0usize;
+fn position(&mut cx: Domain!['k], source: Str['k], offset: usize, first_line: usize, first_column: usize) -> (usize, usize) {
+    let mut line = first_line;
+    let mut column = first_column;
+    let mut i = 0usize;
     while i < offset {
-        let current = byte(&cx, source, i);
+        let current = byte(&mut cx, source, i);
         if current == b'\n' { line = line + 1usize; column = 1usize; }
         else if current < 128u8 || current >= 192u8 { column = column + 1usize; }
         i = i + 1usize;
@@ -74,34 +74,34 @@ fn position(&cx: Domain!['k], source: Str['k], offset: usize, first_line: usize,
 }
 
 forall 'k.
-fn template_error(&cx: Domain!['k], file: Str['k], source: Str['k], offset: usize,
+fn template_error(&mut cx: Domain!['k], file: Str['k], source: Str['k], offset: usize,
     first_line: usize, first_column: usize, detail: Str['k]) -> Str['k] {
-    let (line, column) = position(&cx, source, offset, first_line, first_column);
+    let (line, column) = position(&mut cx, source, offset, first_line, first_column);
     Buffer!::new().write(&cx, file).write_byte(b':').put(line).write_byte(b':')
-        .put(column).write_static(": ").write(&cx, detail).save(&cx)
+        .put(column).write_static(": ").write(&cx, detail).save(&mut cx)
 }
 
 // Pages and layouts use TOML front matter between +++ lines. A file without
 // front matter has an empty data table.
 forall 'k.
-fn parse_page(&cx: Domain!['k], source: Str['k], url: Str['k]) -> Result[Page['k], Str['k]] {
-    if !starts(&cx, source, "+++\n") {
-        return Result::Ok.(Page.{ data: ArenaMap::new(&cx), source_urls: ArenaMap::new(&cx),
+fn parse_page(&mut cx: Domain!['k], source: Str['k], url: Str['k]) -> Result[Page['k], Str['k]] {
+    if !starts(&mut cx, source, "+++\n") {
+        return Result::Ok.(Page.{ data: ArenaMap::new(&mut cx), source_urls: ArenaMap::new(&mut cx),
             url, body: source, body_line: 1usize });
     }
-    match source.find(&cx, lit(&cx, "\n+++"), 4usize) {
-        None => Result::Err.(lit(&cx, "unclosed TOML front matter")),
+    match source.find(&cx, lit(&mut cx, "\n+++"), 4usize) {
+        None => Result::Err.(lit(&mut cx, "unclosed TOML front matter")),
         Some(end) => {
             let after = end + 4usize;
-            if after < source.len() && byte(&cx, source, after) != b'\n' {
-                return Result::Err.(lit(&cx, "front matter delimiter must end its line"));
+            if after < source.len() && byte(&mut cx, source, after) != b'\n' {
+                return Result::Err.(lit(&mut cx, "front matter delimiter must end its line"));
             }
-            match parse(&cx, source.slice(4usize, end)) {
-                Err(e) => Result::Err.(Str::from_static(&cx, e.message)),
+            match parse(&mut cx, source.slice(4usize, end)) {
+                Err(e) => Result::Err.(Str::from_static(&mut cx, e.message)),
                 Ok(data) => {
                     let start = if after < source.len() { after + 1usize } else { after };
-                    let (line, column) = position(&cx, source, start, 1usize, 1usize);
-                    Result::Ok.(Page.{ data, source_urls: ArenaMap::new(&cx),
+                    let (line, column) = position(&mut cx, source, start, 1usize, 1usize);
+                    Result::Ok.(Page.{ data, source_urls: ArenaMap::new(&mut cx),
                         url, body: source.slice(start, source.len()), body_line: line })
                 },
             }
@@ -110,47 +110,47 @@ fn parse_page(&cx: Domain!['k], source: Str['k], url: Str['k]) -> Result[Page['k
 }
 
 forall 'k.
-fn field(&cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static]) -> Option[TomlValue['k]] {
-    table.get(&cx, lit(&cx, name))
+fn field(&mut cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static]) -> Option[TomlValue['k]] {
+    table.get(&mut cx, lit(&mut cx, name))
 }
 
 forall 'k.
-fn string_field(&cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static]) -> Option[Str['k]] {
-    match field(&cx, table, name) {
+fn string_field(&mut cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static]) -> Option[Str['k]] {
+    match field(&mut cx, table, name) {
         None => Option::None,
         Some(value) => value.as_string(),
     }
 }
 
 forall 'k.
-fn scalar(&cx: Domain!['k], value: TomlValue['k]) -> Option[Str['k]] {
+fn scalar(&mut cx: Domain!['k], value: TomlValue['k]) -> Option[Str['k]] {
     match value {
         TomlValue::String(s) => Option::Some.(s),
-        TomlValue::Integer(n) => Option::Some.(Buffer!::new().put(n).save(&cx)),
-        TomlValue::Boolean(b) => Option::Some.(lit(&cx, if b { "true" } else { "false" })),
+        TomlValue::Integer(n) => Option::Some.(Buffer!::new().put(n).save(&mut cx)),
+        TomlValue::Boolean(b) => Option::Some.(lit(&mut cx, if b { "true" } else { "false" })),
         TomlValue::Datetime(d) => Option::Some.(d.text),
         _ => Option::None,
     }
 }
 
 forall 'k.
-fn lookup(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
+fn lookup(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
     bindings: ArenaVec[Binding['k], 'k], expression: Str['k]) -> Option[TomlValue['k]] {
-    var path = expression;
-    var table = site;
-    if starts(&cx, path, "site.") { path = path.slice(5usize, path.len()); }
-    else if starts(&cx, path, "page.") {
+    let mut path = expression;
+    let mut table = site;
+    if starts(&mut cx, path, "site.") { path = path.slice(5usize, path.len()); }
+    else if starts(&mut cx, path, "page.") {
         path = path.slice(5usize, path.len());
         if path.is(&cx, "url") { return Option::Some.(TomlValue::String.(page.url)); }
         table = page.data;
-    } else if starts(&cx, path, "collections.") {
+    } else if starts(&mut cx, path, "collections.") {
         path = path.slice(12usize, path.len());
         table = collections;
     } else {
         let dot = path.find_byte(&cx, b'.', 0usize);
         let root = match dot { Option::Some(i) => path.slice(0usize, i), Option::None => path };
-        var i = bindings.len(&cx);
+        let mut i = bindings.len(&cx);
         while i > 0usize {
             i = i - 1usize;
             let binding = bindings.at(&cx, i);
@@ -159,25 +159,25 @@ fn lookup(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                     None => Option::Some.(binding.value),
                     Some(at) => match binding.value.as_table() {
                         None => Option::None,
-                        Some(found) => lookup_table(&cx, found, path.slice(at + 1usize, path.len())),
+                        Some(found) => lookup_table(&mut cx, found, path.slice(at + 1usize, path.len())),
                     },
                 };
             }
         }
         return Option::None;
     }
-    lookup_table(&cx, table, path)
+    lookup_table(&mut cx, table, path)
 }
 
 forall 'k.
-fn lookup_table(&cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], 'k], path: Str['k]) -> Option[TomlValue['k]] {
-    var table = start;
-    var path = path;
+fn lookup_table(&mut cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], 'k], path: Str['k]) -> Option[TomlValue['k]] {
+    let mut table = start;
+    let mut path = path;
     while true {
         match path.find_byte(&cx, b'.', 0usize) {
             Some(dot) => {
                 let key = path.slice(0usize, dot);
-                match table.get(&cx, key) {
+                match table.get(&mut cx, key) {
                     None => return Option::None,
                     Some(value) => match value.as_table() {
                         None => return Option::None,
@@ -186,169 +186,169 @@ fn lookup_table(&cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], 'k], p
                 }
                 path = path.slice(dot + 1usize, path.len());
             },
-            None => return table.get(&cx, path),
+            None => return table.get(&mut cx, path),
         }
     }
     Option::None
 }
 
 forall 'k.
-fn literal(&cx: Domain!['k], text: Str['k]) -> Option[Str['k]] {
+fn literal(&mut cx: Domain!['k], text: Str['k]) -> Option[Str['k]] {
     let text = text.trim(&cx);
     if text.len() < 2usize { return Option::None; }
-    let q = byte(&cx, text, 0usize);
-    if (q == b'\'' || q == b'"') && byte(&cx, text, text.len() - 1usize) == q {
+    let q = byte(&mut cx, text, 0usize);
+    if (q == b'\'' || q == b'"') && byte(&mut cx, text, text.len() - 1usize) == q {
         Option::Some.(text.slice(1usize, text.len() - 1usize))
     } else { Option::None }
 }
 
 forall 'k.
-fn resolve(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
+fn resolve(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
     expr: Str['k], content: Str['k]) -> Option[Str['k]] {
     let expr = expr.trim(&cx);
     if expr.is(&cx, "content") || expr.is(&cx, "content | safe") { return Option::Some.(content); }
-    if expr.ends_with(&cx, lit(&cx, " | safe")) {
+    if expr.ends_with(&cx, lit(&mut cx, " | safe")) {
         let source = expr.slice(0usize, expr.len() - 7usize).trim(&cx);
-        return match lookup(&cx, site, collections, page, bindings, source) {
-            Some(value) => scalar(&cx, value),
+        return match lookup(&mut cx, site, collections, page, bindings, source) {
+            Some(value) => scalar(&mut cx, value),
             None => Option::None,
         };
     }
-    if expr.ends_with(&cx, lit(&cx, " | page_url")) {
+    if expr.ends_with(&cx, lit(&mut cx, " | page_url")) {
         let source = expr.slice(0usize, expr.len() - 11usize).trim(&cx);
-        let target = match literal(&cx, source) {
+        let target = match literal(&mut cx, source) {
             Some(value) => value,
-            None => match lookup(&cx, site, collections, page, bindings, source) {
-                Some(value) => match scalar(&cx, value) {
+            None => match lookup(&mut cx, site, collections, page, bindings, source) {
+                Some(value) => match scalar(&mut cx, value) {
                     Some(text) => text,
                     None => return Option::None,
                 },
                 None => return Option::None,
             },
         };
-        var end = target.len();
+        let mut end = target.len();
         match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
         match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
-        var path = target.slice(0usize, end);
-        if path.starts_with(&cx, lit(&cx, "/")) { path = path.slice(1usize, path.len()); }
-        else if path.starts_with(&cx, lit(&cx, "./")) { path = path.slice(2usize, path.len()); }
-        let url = match page.source_urls.get(&cx, path) {
+        let mut path = target.slice(0usize, end);
+        if path.starts_with(&cx, lit(&mut cx, "/")) { path = path.slice(1usize, path.len()); }
+        else if path.starts_with(&cx, lit(&mut cx, "./")) { path = path.slice(2usize, path.len()); }
+        let url = match page.source_urls.get(&mut cx, path) {
             Some(found) => found,
             None => return Option::None,
         };
-        let base = match string_field(&cx, site, "base_path") {
+        let base = match string_field(&mut cx, site, "base_path") {
             Some(path) => path,
-            None => lit(&cx, ""),
+            None => lit(&mut cx, ""),
         };
-        return Option::Some.(prefix(&cx, base,
-            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&cx)));
+        return Option::Some.(prefix(&mut cx, base,
+            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&mut cx)));
     }
-    if expr.ends_with(&cx, lit(&cx, " | asset_url")) {
+    if expr.ends_with(&cx, lit(&mut cx, " | asset_url")) {
         let source = expr.slice(0usize, expr.len() - 12usize).trim(&cx);
-        let target = match literal(&cx, source) {
+        let target = match literal(&mut cx, source) {
             Some(value) => value,
-            None => match lookup(&cx, site, collections, page, bindings, source) {
-                Some(value) => match scalar(&cx, value) {
+            None => match lookup(&mut cx, site, collections, page, bindings, source) {
+                Some(value) => match scalar(&mut cx, value) {
                     Some(text) => text,
                     None => return Option::None,
                 },
                 None => return Option::None,
             },
         };
-        var end = target.len();
+        let mut end = target.len();
         match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
         match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
-        let paths = match site.get(&cx, lit(&cx, "asset_urls")) {
+        let paths = match site.get(&mut cx, lit(&mut cx, "asset_urls")) {
             Some(value) => match value.as_table() {
                 Some(table) => table,
                 None => return Option::None,
             },
             None => return Option::None,
         };
-        let url = match paths.get(&cx, target.slice(0usize, end)) {
+        let url = match paths.get(&mut cx, target.slice(0usize, end)) {
             Some(value) => match value.as_string() {
                 Some(found) => found,
                 None => return Option::None,
             },
             None => return Option::None,
         };
-        let base = match string_field(&cx, site, "base_path") {
+        let base = match string_field(&mut cx, site, "base_path") {
             Some(path) => path,
-            None => lit(&cx, ""),
+            None => lit(&mut cx, ""),
         };
-        return Option::Some.(prefix(&cx, base,
-            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&cx)));
+        return Option::Some.(prefix(&mut cx, base,
+            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&mut cx)));
     }
-    if expr.ends_with(&cx, lit(&cx, " | absolute_url")) {
+    if expr.ends_with(&cx, lit(&mut cx, " | absolute_url")) {
         let source = expr.slice(0usize, expr.len() - 15usize).trim(&cx);
-        let target = match literal(&cx, source) {
+        let target = match literal(&mut cx, source) {
             Some(value) => value,
-            None => match lookup(&cx, site, collections, page, bindings, source) {
-                Some(value) => match scalar(&cx, value) {
+            None => match lookup(&mut cx, site, collections, page, bindings, source) {
+                Some(value) => match scalar(&mut cx, value) {
                     Some(text) => text,
                     None => return Option::None,
                 },
                 None => return Option::None,
             },
         };
-        let origin = match string_field(&cx, site, "origin") {
+        let origin = match string_field(&mut cx, site, "origin") {
             Some(value) => value,
             None => return Option::None,
         };
         if origin.is_empty() { return Option::None; }
-        let base = match string_field(&cx, site, "base_path") {
+        let base = match string_field(&mut cx, site, "base_path") {
             Some(path) => path,
-            None => lit(&cx, ""),
+            None => lit(&mut cx, ""),
         };
-        return Option::Some.(absolute(&cx, origin, base, target));
+        return Option::Some.(absolute(&mut cx, origin, base, target));
     }
-    if expr.ends_with(&cx, lit(&cx, " | url")) {
+    if expr.ends_with(&cx, lit(&mut cx, " | url")) {
         let source = expr.slice(0usize, expr.len() - 6usize).trim(&cx);
-        let target = match literal(&cx, source) {
+        let target = match literal(&mut cx, source) {
             Some(value) => value,
-            None => match lookup(&cx, site, collections, page, bindings, source) {
-                Some(value) => match scalar(&cx, value) {
+            None => match lookup(&mut cx, site, collections, page, bindings, source) {
+                Some(value) => match scalar(&mut cx, value) {
                     Some(text) => text,
                     None => return Option::None,
                 },
                 None => return Option::None,
             },
         };
-        let base = match string_field(&cx, site, "base_path") {
+        let base = match string_field(&mut cx, site, "base_path") {
             Some(path) => path,
-            None => lit(&cx, ""),
+            None => lit(&mut cx, ""),
         };
-        return Option::Some.(prefix(&cx, base, target));
+        return Option::Some.(prefix(&mut cx, base, target));
     }
-    match expr.find(&cx, lit(&cx, " or "), 0usize) {
+    match expr.find(&cx, lit(&mut cx, " or "), 0usize) {
         Some(at) => {
             let left = expr.slice(0usize, at).trim(&cx);
-            match lookup(&cx, site, collections, page, bindings, left) {
-                Some(v) => match scalar(&cx, v) {
+            match lookup(&mut cx, site, collections, page, bindings, left) {
+                Some(v) => match scalar(&mut cx, v) {
                     Some(s) => if !s.is_empty() { return Option::Some.(s); },
                     None => (),
                 },
                 None => (),
             }
-            literal(&cx, expr.slice(at + 4usize, expr.len()))
+            literal(&mut cx, expr.slice(at + 4usize, expr.len()))
         },
-        None => match lookup(&cx, site, collections, page, bindings, expr) {
+        None => match lookup(&mut cx, site, collections, page, bindings, expr) {
             None => Option::None,
-            Some(v) => scalar(&cx, v),
+            Some(v) => scalar(&mut cx, v),
         },
     }
 }
 
 forall 'k.
-fn truth(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
+fn truth(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
     expr: Str['k], content: Str['k]) -> bool {
     let expr = expr.trim(&cx);
-    match expr.find(&cx, lit(&cx, " == "), 0usize) {
+    match expr.find(&cx, lit(&mut cx, " == "), 0usize) {
         Some(at) => {
-            let left = resolve(&cx, site, collections, page, bindings, expr.slice(0usize, at), content);
-            let right = literal(&cx, expr.slice(at + 4usize, expr.len()));
+            let left = resolve(&mut cx, site, collections, page, bindings, expr.slice(0usize, at), content);
+            let right = literal(&mut cx, expr.slice(at + 4usize, expr.len()));
             match left {
                 None => false,
                 Some(a) => match right {
@@ -358,7 +358,7 @@ fn truth(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
             }
         },
         None => {
-            match lookup(&cx, site, collections, page, bindings, expr) {
+            match lookup(&mut cx, site, collections, page, bindings, expr) {
                 Some(value) => match value {
                     TomlValue::Array(items) => return items.len(&cx) > 0usize,
                     TomlValue::Table(fields) => return fields.len(&cx) > 0usize,
@@ -366,7 +366,7 @@ fn truth(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                 },
                 None => (),
             }
-            match resolve(&cx, site, collections, page, bindings, expr, content) {
+            match resolve(&mut cx, site, collections, page, bindings, expr, content) {
                 None => false,
                 Some(s) => !s.is_empty() && !s.is(&cx, "false") && !s.is(&cx, "0"),
             }
@@ -375,11 +375,11 @@ fn truth(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 }
 
 forall 'k.
-fn escape_markup(&cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
-    var out = out;
-    var i = 0usize;
+fn escape_markup(&mut cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
+    let mut out = out;
+    let mut i = 0usize;
     while i < text.len() {
-        let c = byte(&cx, text, i);
+        let c = byte(&mut cx, text, i);
         out = if c == b'&' { out.write_static("&amp;") }
             else if c == b'<' { out.write_static("&lt;") }
             else if c == b'>' { out.write_static("&gt;") }
@@ -394,11 +394,11 @@ fn escape_markup(&cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
 fn hex_digit(n: u8) -> u8 { if n < 10u8 { b'0' + n } else { b'a' + n - 10u8 } }
 
 forall 'k.
-fn escape_json(&cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
-    var out = out;
-    var i = 0usize;
+fn escape_json(&mut cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
+    let mut out = out;
+    let mut i = 0usize;
     while i < text.len() {
-        let c = byte(&cx, text, i);
+        let c = byte(&mut cx, text, i);
         out = if c == b'"' { out.write_static("\\\"") }
             else if c == b'\\' { out.write_static("\\\\") }
             else if c == b'\n' { out.write_static("\\n") }
@@ -414,28 +414,28 @@ fn escape_json(&cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
 }
 
 forall 'k.
-fn json_value(&cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize)
+fn json_value(&mut cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize)
     -> Result[Buffer!, Str['k]] {
     if depth >= 64usize {
-        out.dispose(); return Result::Err.(lit(&cx, "JSON value nested too deeply"));
+        out.dispose(); return Result::Err.(lit(&mut cx, "JSON value nested too deeply"));
     }
     match value {
-        TomlValue::String(text) => Result::Ok.(escape_json(&cx, out.write_byte(b'"'), text).write_byte(b'"')),
+        TomlValue::String(text) => Result::Ok.(escape_json(&mut cx, out.write_byte(b'"'), text).write_byte(b'"')),
         TomlValue::Integer(number) => Result::Ok.(out.put(number)),
         TomlValue::Float(number) => {
             if !number.is_finite() {
-                out.dispose(); return Result::Err.(lit(&cx, "JSON cannot represent NaN or infinity"));
+                out.dispose(); return Result::Err.(lit(&mut cx, "JSON cannot represent NaN or infinity"));
             }
             Result::Ok.(f"{number}".write(out))
         },
         TomlValue::Boolean(flag) => Result::Ok.(out.write_static(if flag { "true" } else { "false" })),
-        TomlValue::Datetime(date) => Result::Ok.(escape_json(&cx, out.write_byte(b'"'), date.text).write_byte(b'"')),
+        TomlValue::Datetime(date) => Result::Ok.(escape_json(&mut cx, out.write_byte(b'"'), date.text).write_byte(b'"')),
         TomlValue::Array(items) => {
-            var out = out.write_byte(b'[');
-            var i = 0usize;
+            let mut out = out.write_byte(b'[');
+            let mut i = 0usize;
             while i < items.len(&cx) {
                 if i > 0usize { out = out.write_byte(b','); }
-                out = match json_value(&cx, out, items.at(&cx, i), depth + 1usize) {
+                out = match json_value(&mut cx, out, items.at(&cx, i), depth + 1usize) {
                     Ok(next) => next,
                     Err(message) => return Result::Err.(message),
                 };
@@ -444,27 +444,27 @@ fn json_value(&cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
             Result::Ok.(out.write_byte(b']'))
         },
         TomlValue::Table(table) => {
-            let keys = ArenaVec::new(&cx);
-            var i = 0usize;
+            let keys = ArenaVec::new(&mut cx);
+            let mut i = 0usize;
             while i < table.positions(&cx) {
                 match table.key_at(&cx, i) {
-                    Some(key) => keys.push(&cx, key),
+                    Some(key) => keys.push(&mut cx, key),
                     None => (),
                 }
                 i = i + 1usize;
             }
-            keys.sort_by(&cx, |&cx, a, b| a.cmp(&cx, b));
-            var out = out.write_byte(b'{');
+            keys.sort_by(&mut cx, |&mut cx, a, b| a.cmp(&cx, b));
+            let mut out = out.write_byte(b'{');
             i = 0usize;
             while i < keys.len(&cx) {
                 let key = keys.at(&cx, i);
                 if i > 0usize { out = out.write_byte(b','); }
-                out = escape_json(&cx, out.write_byte(b'"'), key).write_static("\":");
-                let field = match table.get(&cx, key) {
+                out = escape_json(&mut cx, out.write_byte(b'"'), key).write_static("\":");
+                let field = match table.get(&mut cx, key) {
                     Some(found) => found,
-                    None => { out.dispose(); return Result::Err.(lit(&cx, "JSON table key disappeared")); },
+                    None => { out.dispose(); return Result::Err.(lit(&mut cx, "JSON table key disappeared")); },
                 };
-                out = match json_value(&cx, out, field, depth + 1usize) {
+                out = match json_value(&mut cx, out, field, depth + 1usize) {
                     Ok(next) => next,
                     Err(message) => return Result::Err.(message),
                 };
@@ -476,10 +476,10 @@ fn json_value(&cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
 }
 
 forall 'k.
-fn valid_xml(&cx: Domain!['k], text: Str['k]) -> bool {
-    var i = 0usize;
+fn valid_xml(&mut cx: Domain!['k], text: Str['k]) -> bool {
+    let mut i = 0usize;
     while i < text.len() {
-        let c = byte(&cx, text, i);
+        let c = byte(&mut cx, text, i);
         if !valid_xml_byte(c) { return false; }
         i = i + 1usize;
     }
@@ -489,11 +489,11 @@ fn valid_xml(&cx: Domain!['k], text: Str['k]) -> bool {
 fn valid_xml_byte(c: u8) -> bool { c >= 32u8 || c == b'\t' || c == b'\n' || c == b'\r' }
 
 forall 'k.
-fn escape_value(&cx: Domain!['k], out: Buffer!, value: Str['k], format: TemplateFormat) -> Buffer! {
+fn escape_value(&mut cx: Domain!['k], out: Buffer!, value: Str['k], format: TemplateFormat) -> Buffer! {
     match format {
-        TemplateFormat::Html => escape_markup(&cx, out, value),
-        TemplateFormat::Xml => escape_markup(&cx, out, value),
-        TemplateFormat::Json => escape_json(&cx, out, value),
+        TemplateFormat::Html => escape_markup(&mut cx, out, value),
+        TemplateFormat::Xml => escape_markup(&mut cx, out, value),
+        TemplateFormat::Json => escape_json(&mut cx, out, value),
         TemplateFormat::Text => out.write(&cx, value),
     }
 }
@@ -503,8 +503,8 @@ fn xml_format(format: TemplateFormat) -> bool {
 }
 
 forall 'k.
-fn format_extension(&cx: Domain!['k], format: TemplateFormat) -> Str['k] {
-    lit(&cx, match format {
+fn format_extension(&mut cx: Domain!['k], format: TemplateFormat) -> Str['k] {
+    lit(&mut cx, match format {
         TemplateFormat::Html => ".html",
         TemplateFormat::Xml => ".xml",
         TemplateFormat::Json => ".json",
@@ -513,13 +513,13 @@ fn format_extension(&cx: Domain!['k], format: TemplateFormat) -> Str['k] {
 }
 
 forall 'k.
-fn valid_name(&cx: Domain!['k], name: Str['k]) -> bool {
+fn valid_name(&mut cx: Domain!['k], name: Str['k]) -> bool {
     if name.is_empty() || name.is(&cx, "site") || name.is(&cx, "page") || name.is(&cx, "collections") || name.is(&cx, "content") {
         return false;
     }
-    var i = 0usize;
+    let mut i = 0usize;
     while i < name.len() {
-        let c = byte(&cx, name, i);
+        let c = byte(&mut cx, name, i);
         let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') || c == b'_';
         let digit = c >= b'0' && c <= b'9';
         if !letter && (i == 0usize || !digit) { return false; }
@@ -529,63 +529,63 @@ fn valid_name(&cx: Domain!['k], name: Str['k]) -> bool {
 }
 
 forall 'k.
-fn include_name(&cx: Domain!['k], name: Str['k]) -> bool {
-    if name.is_empty() || byte(&cx, name, 0usize) == b'/' { return false; }
-    var start = 0usize;
-    var i = 0usize;
+fn include_name(&mut cx: Domain!['k], name: Str['k]) -> bool {
+    if name.is_empty() || byte(&mut cx, name, 0usize) == b'/' { return false; }
+    let mut start = 0usize;
+    let mut i = 0usize;
     while i <= name.len() {
-        if i == name.len() || byte(&cx, name, i) == b'/' {
+        if i == name.len() || byte(&mut cx, name, i) == b'/' {
             let part = name.slice(start, i);
             if part.is_empty() || part.is(&cx, ".") || part.is(&cx, "..") { return false; }
             start = i + 1usize;
-        } else if byte(&cx, name, i) == b'\\' || byte(&cx, name, i) == b'"'
-            || byte(&cx, name, i) == b'\'' || byte(&cx, name, i) < 32u8 { return false; }
+        } else if byte(&mut cx, name, i) == b'\\' || byte(&mut cx, name, i) == b'"'
+            || byte(&mut cx, name, i) == b'\'' || byte(&mut cx, name, i) < 32u8 { return false; }
         i = i + 1usize;
     }
     true
 }
 
 forall 'k.
-fn include_error(&cx: Domain!['k], name: Str['k], detail: Str['static]) -> Str['k] {
-    Buffer!::new().write_static("include ").write(&cx, name).write_static(": ").write_static(detail).save(&cx)
+fn include_error(&mut cx: Domain!['k], name: Str['k], detail: Str['static]) -> Str['k] {
+    Buffer!::new().write_static("include ").write(&cx, name).write_static(": ").write_static(detail).save(&mut cx)
 }
 
 forall 'k.
-fn include_source(&cx: Domain!['k], root: Str['k], name: Str['k]) -> Result[Str['k], Str['k]] {
+fn include_source(&mut cx: Domain!['k], root: Str['k], name: Str['k]) -> Result[Str['k], Str['k]] {
     let base = match canonicalize(&cx, root) {
-        Ok(path) => path.save(&cx),
-        Err(e) => return Result::Err.(include_error(&cx, name, "cannot resolve layouts directory")),
+        Ok(path) => path.save(&mut cx),
+        Err(e) => return Result::Err.(include_error(&mut cx, name, "cannot resolve layouts directory")),
     };
-    let requested = Buffer!::new().write(&cx, root).write_static("/").write(&cx, name).save(&cx);
+    let requested = Buffer!::new().write(&cx, root).write_static("/").write(&cx, name).save(&mut cx);
     let actual = match canonicalize(&cx, requested) {
-        Ok(path) => path.save(&cx),
-        Err(e) => return Result::Err.(include_error(&cx, name, "cannot read file")),
+        Ok(path) => path.save(&mut cx),
+        Err(e) => return Result::Err.(include_error(&mut cx, name, "cannot read file")),
     };
-    let prefix = Buffer!::new().write(&cx, base).write_static("/").save(&cx);
+    let prefix = Buffer!::new().write(&cx, base).write_static("/").save(&mut cx);
     if !actual.starts_with(&cx, prefix) {
-        return Result::Err.(include_error(&cx, name, "path escapes layouts directory"));
+        return Result::Err.(include_error(&mut cx, name, "path escapes layouts directory"));
     }
-    match read_to_arena(&cx, actual) {
+    match read_to_arena(&mut cx, actual) {
         Ok(source) => Result::Ok.(source),
-        Err(e) => Result::Err.(include_error(&cx, name, "cannot read file")),
+        Err(e) => Result::Err.(include_error(&mut cx, name, "cannot read file")),
     }
 }
 
 forall 'k.
-fn query_value(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
+fn query_value(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
     bindings: ArenaVec[Binding['k], 'k], text: Str['k]) -> Option[Str['k]] {
-    match literal(&cx, text) {
+    match literal(&mut cx, text) {
         Some(value) => Option::Some.(value),
-        None => match lookup(&cx, site, collections, page, bindings, text.trim(&cx)) {
-            Some(value) => scalar(&cx, value),
+        None => match lookup(&mut cx, site, collections, page, bindings, text.trim(&cx)) {
+            Some(value) => scalar(&mut cx, value),
             None => Option::None,
         },
     }
 }
 
 forall 'k.
-fn query_array(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
+fn query_array(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
     bindings: ArenaVec[Binding['k], 'k], expression: Str['k]) -> Result[ArenaVec[TomlValue['k], 'k], Str['k]] {
     let first_pipe = match expression.find_byte(&cx, b'|', 0usize) {
@@ -593,14 +593,14 @@ fn query_array(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
         None => expression.len(),
     };
     let source = expression.slice(0usize, first_pipe).trim(&cx);
-    var values = match lookup(&cx, site, collections, page, bindings, source) {
+    let mut values = match lookup(&mut cx, site, collections, page, bindings, source) {
         Some(value) => match value.as_array() {
             Some(array) => array,
             None => return Result::Err.(source),
         },
         None => return Result::Err.(source),
     };
-    var pos = first_pipe;
+    let mut pos = first_pipe;
     while pos < expression.len() {
         let start = pos + 1usize;
         let end = match expression.find_byte(&cx, b'|', start) {
@@ -615,30 +615,30 @@ fn query_array(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
         let operation = filter.slice(0usize, colon).trim(&cx);
         let arguments = filter.slice(colon + 1usize, filter.len()).trim(&cx);
         if operation.is(&cx, "children_of") {
-            let parent = match query_value(&cx, site, collections, page, bindings, arguments) {
+            let parent = match query_value(&mut cx, site, collections, page, bindings, arguments) {
                 Some(value) => value,
                 None => return Result::Err.(filter),
             };
-            let result = ArenaVec::new(&cx);
-            var i = 0usize;
+            let result = ArenaVec::new(&mut cx);
+            let mut i = 0usize;
             while i < values.len(&cx) {
                 let value = values.at(&cx, i);
                 let table = match value.as_table() {
                     Some(table) => table,
                     None => return Result::Err.(filter),
                 };
-                var matches = false;
-                match table.get(&cx, lit(&cx, "parent")) {
+                let mut matches = false;
+                match table.get(&mut cx, lit(&mut cx, "parent")) {
                     Some(field) => match field.as_string() {
                         Some(url) => { matches = url.eq(&cx, parent); },
                         None => return Result::Err.(filter),
                     },
                     None => (),
                 }
-                match table.get(&cx, lit(&cx, "parents")) {
+                match table.get(&mut cx, lit(&mut cx, "parents")) {
                     Some(field) => match field.as_array() {
                         Some(parents) => {
-                            var j = 0usize;
+                            let mut j = 0usize;
                             while j < parents.len(&cx) {
                                 match parents.at(&cx, j).as_string() {
                                     Some(url) => if url.eq(&cx, parent) { matches = true; },
@@ -651,7 +651,7 @@ fn query_array(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                     },
                     None => (),
                 }
-                if matches { result.push(&cx, value); }
+                if matches { result.push(&mut cx, value); }
                 i = i + 1usize;
             }
             values = result;
@@ -665,7 +665,7 @@ fn query_array(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                 Some(at) => arguments.slice(0usize, at).trim(&cx),
                 None => arguments,
             };
-            let field_name = match literal(&cx, field_text) {
+            let field_name = match literal(&mut cx, field_text) {
                 Some(name) => name,
                 None => return Result::Err.(filter),
             };
@@ -673,73 +673,73 @@ fn query_array(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
             if operation.is(&cx, "sort_by") {
                 let descending = match comma {
                     None => false,
-                    Some(at) => match literal(&cx, arguments.slice(at + 1usize, arguments.len())) {
+                    Some(at) => match literal(&mut cx, arguments.slice(at + 1usize, arguments.len())) {
                         Some(order) => if order.is(&cx, "desc") { true }
                             else if order.is(&cx, "asc") { false }
                             else { return Result::Err.(filter); },
                         None => return Result::Err.(filter),
                     },
                 };
-                values = match sort_records(&cx, values, field_name, descending) {
+                values = match sort_records(&mut cx, values, field_name, descending) {
                     Ok(sorted) => sorted,
                     Err(message) => return Result::Err.(Buffer!::new().write(&cx, filter)
-                        .write_static(": ").write_static(message).save(&cx)),
+                        .write_static(": ").write_static(message).save(&mut cx)),
                 };
             } else if operation.is(&cx, "where") || operation.is(&cx, "contains") {
                 let comma_at = match comma {
                     Some(at) => at,
                     None => return Result::Err.(filter),
                 };
-                let target = match query_value(&cx, site, collections, page, bindings, arguments.slice(comma_at + 1usize, arguments.len())) {
+                let target = match query_value(&mut cx, site, collections, page, bindings, arguments.slice(comma_at + 1usize, arguments.len())) {
                     Some(value) => value,
                     None => return Result::Err.(filter),
                 };
                 let filtered = if operation.is(&cx, "contains") {
-                    filter_contains(&cx, values, field_name, target)
-                } else { filter_records(&cx, values, field_name, target) };
+                    filter_contains(&mut cx, values, field_name, target)
+                } else { filter_records(&mut cx, values, field_name, target) };
                 values = match filtered {
                     Ok(selected) => selected,
                     Err(message) => return Result::Err.(Buffer!::new().write(&cx, filter)
-                        .write_static(": ").write_static(message).save(&cx)),
+                        .write_static(": ").write_static(message).save(&mut cx)),
                 };
             } else {
-                let groups: ArenaVec[Group['k], 'k] = ArenaVec::new(&cx);
-                var i = 0usize;
+                let groups: ArenaVec[Group['k], 'k] = ArenaVec::new(&mut cx);
+                let mut i = 0usize;
                 while i < values.len(&cx) {
                     let value = values.at(&cx, i);
                     let table = match value.as_table() {
                         Some(table) => table,
                         None => return Result::Err.(filter),
                     };
-                    let key = match table.get(&cx, field_name) {
-                        Some(field) => match scalar(&cx, field) {
+                    let key = match table.get(&mut cx, field_name) {
+                        Some(field) => match scalar(&mut cx, field) {
                             Some(text) => text,
                             None => return Result::Err.(filter),
                         },
                         None => return Result::Err.(filter),
                     };
-                    var found = false;
-                    var j = 0usize;
+                    let mut found = false;
+                    let mut j = 0usize;
                     while j < groups.len(&cx) && !found {
                         let group = groups.at(&cx, j);
-                        if group.key.eq(&cx, key) { group.items.push(&cx, value); found = true; }
+                        if group.key.eq(&cx, key) { group.items.push(&mut cx, value); found = true; }
                         j = j + 1usize;
                     }
                     if !found {
-                        let items = ArenaVec::new(&cx);
-                        items.push(&cx, value);
-                        groups.push(&cx, Group.{ key, items });
+                        let items = ArenaVec::new(&mut cx);
+                        items.push(&mut cx, value);
+                        groups.push(&mut cx, Group.{ key, items });
                     }
                     i = i + 1usize;
                 }
-                let result = ArenaVec::new(&cx);
-                var j = 0usize;
+                let result = ArenaVec::new(&mut cx);
+                let mut j = 0usize;
                 while j < groups.len(&cx) {
                     let group = groups.at(&cx, j);
-                    let record = ArenaMap::new(&cx);
-                    record.insert(&cx, lit(&cx, "key"), TomlValue::String.(group.key));
-                    record.insert(&cx, lit(&cx, "items"), TomlValue::Array.(group.items));
-                    result.push(&cx, TomlValue::Table.(record));
+                    let record = ArenaMap::new(&mut cx);
+                    record.insert(&mut cx, lit(&mut cx, "key"), TomlValue::String.(group.key));
+                    record.insert(&mut cx, lit(&mut cx, "items"), TomlValue::Array.(group.items));
+                    result.push(&mut cx, TomlValue::Table.(record));
                     j = j + 1usize;
                 }
                 values = result;
@@ -753,20 +753,20 @@ fn query_array(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 // The start and end of the endfor tag matching a for whose body starts at
 // `start`. Nested for blocks increase the depth; if blocks do not affect it.
 forall 'k.
-fn find_endfor(&cx: Domain!['k], source: Str['k], start: usize) -> Option[(usize, usize)] {
-    var depth = 1usize;
-    var pos = start;
+fn find_endfor(&mut cx: Domain!['k], source: Str['k], start: usize) -> Option[(usize, usize)] {
+    let mut depth = 1usize;
+    let mut pos = start;
     while pos < source.len() {
-        let opening = match source.find(&cx, lit(&cx, "{%"), pos) {
+        let opening = match source.find(&cx, lit(&mut cx, "{%"), pos) {
             Some(at) => at,
             None => return Option::None,
         };
-        let close = match source.find(&cx, lit(&cx, "%}"), opening + 2usize) {
+        let close = match source.find(&cx, lit(&mut cx, "%}"), opening + 2usize) {
             Some(at) => at,
             None => return Option::None,
         };
         let directive = source.slice(opening + 2usize, close).trim(&cx);
-        if starts(&cx, directive, "for ") { depth = depth + 1usize; }
+        if starts(&mut cx, directive, "for ") { depth = depth + 1usize; }
         else if directive.is(&cx, "endfor") {
             depth = depth - 1usize;
             if depth == 0usize { return Option::Some.((opening, close + 2usize)); }
@@ -780,77 +780,77 @@ fn find_endfor(&cx: Domain!['k], source: Str['k], start: usize) -> Option[(usize
 // rendered content, nested if/else/endif and for/endfor blocks. Unknown substitutions
 // and malformed directives fail the build.
 forall 'k.
-fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
+fn render_scope(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
     includes: ArenaVec[Str['k], 'k], root: Str['k], file: Str['k], source: Str['k], content: Str['k],
     format: TemplateFormat, first_line: usize, first_column: usize, depth: usize) -> Result[Buffer!, Str['k]] {
-    if depth >= 64usize { return Result::Err.(template_error(&cx, file, source, 0usize,
-        first_line, first_column, lit(&cx, "template scopes nested too deeply"))); }
-    var out = Buffer!::new();
+    if depth >= 64usize { return Result::Err.(template_error(&mut cx, file, source, 0usize,
+        first_line, first_column, lit(&mut cx, "template scopes nested too deeply"))); }
+    let mut out = Buffer!::new();
     let xml = xml_format(format);
-    let stack = ArenaVec::new(&cx);
-    var active = true;
-    var pos = 0usize;
+    let stack = ArenaVec::new(&mut cx);
+    let mut active = true;
+    let mut pos = 0usize;
     while pos < source.len() {
-        if byte(&cx, source, pos) == b'{' && byte(&cx, source, pos + 1usize) == b'{' {
-            match source.find(&cx, lit(&cx, "}}"), pos + 2usize) {
-                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                    first_line, first_column, lit(&cx, "unclosed variable"))); },
+        if byte(&mut cx, source, pos) == b'{' && byte(&mut cx, source, pos + 1usize) == b'{' {
+            match source.find(&cx, lit(&mut cx, "}}"), pos + 2usize) {
+                None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                    first_line, first_column, lit(&mut cx, "unclosed variable"))); },
                 Some(end) => {
                     if active {
                         let expr = source.slice(pos + 2usize, end).trim(&cx);
-                        if expr.ends_with(&cx, lit(&cx, " | absolute_url"))
-                            || expr.ends_with(&cx, lit(&cx, " | absolute_url | json")) {
-                            let origin = match string_field(&cx, site, "origin") {
+                        if expr.ends_with(&cx, lit(&mut cx, " | absolute_url"))
+                            || expr.ends_with(&cx, lit(&mut cx, " | absolute_url | json")) {
+                            let origin = match string_field(&mut cx, site, "origin") {
                                 Some(value) => value,
-                                None => lit(&cx, ""),
+                                None => lit(&mut cx, ""),
                             };
                             if origin.is_empty() {
-                                out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                    first_line, first_column, lit(&cx, "absolute_url requires origin in krayon.toml")));
+                                out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                    first_line, first_column, lit(&mut cx, "absolute_url requires origin in krayon.toml")));
                             }
                         }
-                        if expr.ends_with(&cx, lit(&cx, " | json")) {
+                        if expr.ends_with(&cx, lit(&mut cx, " | json")) {
                             let json = match format { TemplateFormat::Json => true, _ => false };
                             if !json {
-                                out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                    first_line, first_column, lit(&cx, "json filter requires a JSON template")));
+                                out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                    first_line, first_column, lit(&mut cx, "json filter requires a JSON template")));
                             }
                             let field = expr.slice(0usize, expr.len() - 7usize).trim(&cx);
-                            let value = match literal(&cx, field) {
+                            let value = match literal(&mut cx, field) {
                                 Some(text) => Option::Some.(TomlValue::String.(text)),
-                                None => if field.ends_with(&cx, lit(&cx, " | url"))
-                                    || field.ends_with(&cx, lit(&cx, " | page_url"))
-                                    || field.ends_with(&cx, lit(&cx, " | asset_url"))
-                                    || field.ends_with(&cx, lit(&cx, " | absolute_url")) {
-                                    match resolve(&cx, site, collections, page, bindings, field, content) {
+                                None => if field.ends_with(&cx, lit(&mut cx, " | url"))
+                                    || field.ends_with(&cx, lit(&mut cx, " | page_url"))
+                                    || field.ends_with(&cx, lit(&mut cx, " | asset_url"))
+                                    || field.ends_with(&cx, lit(&mut cx, " | absolute_url")) {
+                                    match resolve(&mut cx, site, collections, page, bindings, field, content) {
                                         Some(text) => Option::Some.(TomlValue::String.(text)),
                                         None => Option::None,
                                     }
-                                } else { lookup(&cx, site, collections, page, bindings, field) },
+                                } else { lookup(&mut cx, site, collections, page, bindings, field) },
                             };
                             let value = match value {
                                 Some(found) => found,
-                                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                                None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                                     first_line, first_column, expr)); },
                             };
-                            out = match json_value(&cx, out, value, 0usize) {
+                            out = match json_value(&mut cx, out, value, 0usize) {
                                 Ok(next) => next,
-                                Err(message) => return Result::Err.(template_error(&cx, file, source, pos,
+                                Err(message) => return Result::Err.(template_error(&mut cx, file, source, pos,
                                     first_line, first_column, message)),
                             };
                         } else {
-                            match resolve(&cx, site, collections, page, bindings, expr, content) {
-                                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                            match resolve(&mut cx, site, collections, page, bindings, expr, content) {
+                                None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                                     first_line, first_column, expr)); },
                                 Some(value) => {
-                                    if expr.ends_with(&cx, lit(&cx, " | safe")) { out = out.write(&cx, value); }
+                                    if expr.ends_with(&cx, lit(&mut cx, " | safe")) { out = out.write(&cx, value); }
                                     else {
-                                        if xml && !valid_xml(&cx, value) {
-                                            out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                                first_line, first_column, lit(&cx, "XML value contains an invalid control character")));
+                                        if xml && !valid_xml(&mut cx, value) {
+                                            out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                                first_line, first_column, lit(&mut cx, "XML value contains an invalid control character")));
                                         }
-                                        out = escape_value(&cx, out, value, format);
+                                        out = escape_value(&mut cx, out, value, format);
                                     }
                                 },
                             }
@@ -859,69 +859,69 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                     pos = end + 2usize;
                 },
             }
-        } else if byte(&cx, source, pos) == b'{' && byte(&cx, source, pos + 1usize) == b'%' {
-            match source.find(&cx, lit(&cx, "%}"), pos + 2usize) {
-                None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                    first_line, first_column, lit(&cx, "unclosed directive"))); },
+        } else if byte(&mut cx, source, pos) == b'{' && byte(&mut cx, source, pos + 1usize) == b'%' {
+            match source.find(&cx, lit(&mut cx, "%}"), pos + 2usize) {
+                None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                    first_line, first_column, lit(&mut cx, "unclosed directive"))); },
                 Some(end) => {
                     let directive = source.slice(pos + 2usize, end).trim(&cx);
-                    var after = end + 2usize;
-                    if starts(&cx, directive, "if ") {
-                        let matched = active && truth(&cx, site, collections, page, bindings, directive.slice(3usize, directive.len()), content);
-                        stack.push(&cx, Frame.{ parent: active, matched, else_seen: false, opening: pos });
+                    let mut after = end + 2usize;
+                    if starts(&mut cx, directive, "if ") {
+                        let matched = active && truth(&mut cx, site, collections, page, bindings, directive.slice(3usize, directive.len()), content);
+                        stack.push(&mut cx, Frame.{ parent: active, matched, else_seen: false, opening: pos });
                         active = matched;
                     } else if directive.is(&cx, "else") {
-                        match stack.pop(&cx) {
-                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                first_line, first_column, lit(&cx, "else without if"))); },
+                        match stack.pop(&mut cx) {
+                            None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                first_line, first_column, lit(&mut cx, "else without if"))); },
                             Some(frame) => {
-                                if frame.else_seen { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                    first_line, first_column, lit(&cx, "duplicate else"))); }
+                                if frame.else_seen { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                    first_line, first_column, lit(&mut cx, "duplicate else"))); }
                                 active = frame.parent && !frame.matched;
-                                stack.push(&cx, Frame.{ parent: frame.parent, matched: frame.matched, else_seen: true, opening: frame.opening });
+                                stack.push(&mut cx, Frame.{ parent: frame.parent, matched: frame.matched, else_seen: true, opening: frame.opening });
                             },
                         }
                     } else if directive.is(&cx, "endif") {
-                        match stack.pop(&cx) {
-                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                first_line, first_column, lit(&cx, "endif without if"))); },
+                        match stack.pop(&mut cx) {
+                            None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                first_line, first_column, lit(&mut cx, "endif without if"))); },
                             Some(frame) => { active = frame.parent; },
                         }
-                    } else if starts(&cx, directive, "for ") {
+                    } else if starts(&mut cx, directive, "for ") {
                         let clause = directive.slice(4usize, directive.len());
-                        let separator = match clause.find(&cx, lit(&cx, " in "), 0usize) {
+                        let separator = match clause.find(&cx, lit(&mut cx, " in "), 0usize) {
                             Some(at) => at,
-                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                            None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                                 first_line, first_column, directive)); },
                         };
                         let name = clause.slice(0usize, separator).trim(&cx);
                         let items = clause.slice(separator + 4usize, clause.len()).trim(&cx);
-                        if !valid_name(&cx, name) { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                        if !valid_name(&mut cx, name) { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                             first_line, first_column, directive)); }
-                        let (body_end, tag_end) = match find_endfor(&cx, source, after) {
+                        let (body_end, tag_end) = match find_endfor(&mut cx, source, after) {
                             Some(positions) => positions,
-                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                first_line, first_column, lit(&cx, "unclosed for"))); },
+                            None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                first_line, first_column, lit(&mut cx, "unclosed for"))); },
                         };
                         if active {
-                            let values = match query_array(&cx, site, collections, page, bindings, items) {
+                            let values = match query_array(&mut cx, site, collections, page, bindings, items) {
                                 Ok(array) => array,
-                                Err(message) => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                                Err(message) => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                                     first_line, first_column, message)); },
                             };
-                            let (line, column) = position(&cx, source, after, first_line, first_column);
-                            var i = 0usize;
+                            let (line, column) = position(&mut cx, source, after, first_line, first_column);
+                            let mut i = 0usize;
                             while i < values.len(&cx) {
-                                let loop_data = ArenaMap::new(&cx);
-                                let first = loop_data.insert(&cx, lit(&cx, "first"), TomlValue::Boolean.(i == 0usize));
-                                let last = loop_data.insert(&cx, lit(&cx, "last"), TomlValue::Boolean.(i + 1usize == values.len(&cx)));
-                                let index = loop_data.insert(&cx, lit(&cx, "index"), TomlValue::Integer.((i + 1usize) as i64));
-                                bindings.push(&cx, Binding.{ name: lit(&cx, "loop"), value: TomlValue::Table.(loop_data) });
-                                bindings.push(&cx, Binding.{ name, value: values.at(&cx, i) });
-                                let part = render_scope(&cx, site, collections, page, bindings, includes, root, file,
+                                let loop_data = ArenaMap::new(&mut cx);
+                                let first = loop_data.insert(&mut cx, lit(&mut cx, "first"), TomlValue::Boolean.(i == 0usize));
+                                let last = loop_data.insert(&mut cx, lit(&mut cx, "last"), TomlValue::Boolean.(i + 1usize == values.len(&cx)));
+                                let index = loop_data.insert(&mut cx, lit(&mut cx, "index"), TomlValue::Integer.((i + 1usize) as i64));
+                                bindings.push(&mut cx, Binding.{ name: lit(&mut cx, "loop"), value: TomlValue::Table.(loop_data) });
+                                bindings.push(&mut cx, Binding.{ name, value: values.at(&cx, i) });
+                                let part = render_scope(&mut cx, site, collections, page, bindings, includes, root, file,
                                     source.slice(after, body_end), content, format, line, column, depth + 1usize);
-                                let popped = bindings.pop(&cx);
-                                let popped_loop = bindings.pop(&cx);
+                                let popped = bindings.pop(&mut cx);
+                                let popped_loop = bindings.pop(&mut cx);
                                 match part {
                                     Ok(html) => { out = out.put(html); },
                                     Err(message) => { out.dispose(); return Result::Err.(message); },
@@ -930,81 +930,81 @@ fn render_scope(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                             }
                         }
                         after = tag_end;
-                    } else if starts(&cx, directive, "include ") {
+                    } else if starts(&mut cx, directive, "include ") {
                         let operand = directive.slice(8usize, directive.len()).trim(&cx);
-                        let name = match literal(&cx, operand) {
+                        let name = match literal(&mut cx, operand) {
                             Some(path) => path,
-                            None => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                            None => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                                 first_line, first_column, directive)); },
                         };
-                        if !name.ends_with(&cx, format_extension(&cx, format)) {
-                            out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                first_line, first_column, include_error(&cx, name, "wrong suffix for template format")));
+                        if !name.ends_with(&cx, format_extension(&mut cx, format)) {
+                            out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                first_line, first_column, include_error(&mut cx, name, "wrong suffix for template format")));
                         }
-                        if !include_name(&cx, name) {
-                            out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                first_line, first_column, include_error(&cx, name, "unsafe path")));
+                        if !include_name(&mut cx, name) {
+                            out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                first_line, first_column, include_error(&mut cx, name, "unsafe path")));
                         }
                         if active {
-                            var i = 0usize;
+                            let mut i = 0usize;
                             while i < includes.len(&cx) {
                                 if includes.at(&cx, i).eq(&cx, name) {
-                                    out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                                        first_line, first_column, include_error(&cx, name, "cyclic include")));
+                                    out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                                        first_line, first_column, include_error(&mut cx, name, "cyclic include")));
                                 }
                                 i = i + 1usize;
                             }
-                            let partial = match include_source(&cx, root, name) {
+                            let partial = match include_source(&mut cx, root, name) {
                                 Ok(source) => source,
-                                Err(message) => { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                                Err(message) => { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                                     first_line, first_column, message)); },
                             };
-                            includes.push(&cx, name);
-                            let child_file = Buffer!::new().write(&cx, root).write_byte(b'/').write(&cx, name).save(&cx);
-                            let part = render_scope(&cx, site, collections, page, bindings, includes, root, child_file,
+                            includes.push(&mut cx, name);
+                            let child_file = Buffer!::new().write(&cx, root).write_byte(b'/').write(&cx, name).save(&mut cx);
+                            let part = render_scope(&mut cx, site, collections, page, bindings, includes, root, child_file,
                                 partial, content, format, 1usize, 1usize, depth + 1usize);
-                            let popped = includes.pop(&cx);
+                            let popped = includes.pop(&mut cx);
                             match part {
                                 Ok(html) => { out = out.put(html); },
                                 Err(message) => {
                                     out.dispose();
-                                    return Result::Err.(template_error(&cx, file, source, pos, first_line, first_column,
-                                        Buffer!::new().write_static("include ").write(&cx, message).save(&cx)));
+                                    return Result::Err.(template_error(&mut cx, file, source, pos, first_line, first_column,
+                                        Buffer!::new().write_static("include ").write(&cx, message).save(&mut cx)));
                                 },
                             }
                         }
                     } else if directive.is(&cx, "endfor") {
-                        out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                            first_line, first_column, lit(&cx, "endfor without for")));
-                    } else { out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
+                        out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                            first_line, first_column, lit(&mut cx, "endfor without for")));
+                    } else { out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
                         first_line, first_column, directive)); }
                     pos = after;
                 },
             }
         } else {
             if active {
-                if xml && !valid_xml_byte(byte(&cx, source, pos)) {
-                    out.dispose(); return Result::Err.(template_error(&cx, file, source, pos,
-                        first_line, first_column, lit(&cx, "XML template contains an invalid control character")));
+                if xml && !valid_xml_byte(byte(&mut cx, source, pos)) {
+                    out.dispose(); return Result::Err.(template_error(&mut cx, file, source, pos,
+                        first_line, first_column, lit(&mut cx, "XML template contains an invalid control character")));
                 }
-                out = out.write_byte(byte(&cx, source, pos));
+                out = out.write_byte(byte(&mut cx, source, pos));
             }
             pos = pos + 1usize;
         }
     }
     if stack.len(&cx) != 0usize {
         let opening = stack.at(&cx, stack.len(&cx) - 1usize).opening;
-        out.dispose(); Result::Err.(template_error(&cx, file, source, opening,
-            first_line, first_column, lit(&cx, "unclosed if")))
+        out.dispose(); Result::Err.(template_error(&mut cx, file, source, opening,
+            first_line, first_column, lit(&mut cx, "unclosed if")))
     }
     else { Result::Ok.(out) }
 }
 
 forall 'k.
-fn template(&cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
+fn template(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
     root: Str['k], file: Str['k], source: Str['k], content: Str['k], first_line: usize,
     format: TemplateFormat) -> Result[Buffer!, Str['k]] {
-    render_scope(&cx, site, collections, page, ArenaVec::new(&cx), ArenaVec::new(&cx),
+    render_scope(&mut cx, site, collections, page, ArenaVec::new(&mut cx), ArenaVec::new(&mut cx),
         root, file, source, content, format, first_line, 1usize, 0usize)
 }

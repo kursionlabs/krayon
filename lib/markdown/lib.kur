@@ -32,46 +32,46 @@ struct LinkContext {
 struct SourceSegment { start: usize, length: usize, original: usize }
 
 forall 'k.
-fn empty(&cx: Domain!['k]) -> Str['k] { Str::from_static(&cx, "") }
+fn empty(&mut cx: Domain!['k]) -> Str['k] { Str::from_static(&mut cx, "") }
 
 forall 'k.
-fn lit(&cx: Domain!['k], s: Str['static]) -> Str['k] { Str::from_static(&cx, s) }
+fn lit(&mut cx: Domain!['k], s: Str['static]) -> Str['k] { Str::from_static(&mut cx, s) }
 
 forall 'k.
-fn starts(&cx: Domain!['k], s: Str['k], prefix: Str['static]) -> bool {
-    s.starts_with(&cx, lit(&cx, prefix))
+fn starts(&mut cx: Domain!['k], s: Str['k], prefix: Str['static]) -> bool {
+    s.starts_with(&cx, lit(&mut cx, prefix))
 }
 
 forall 'k.
-fn at(&cx: Domain!['k], s: Str['k], i: usize) -> u8 { s.byte_or_zero(&cx, i) }
+fn at(&mut cx: Domain!['k], s: Str['k], i: usize) -> u8 { s.byte_or_zero(&cx, i) }
 
 forall 'k.
-fn next_line(&cx: Domain!['k], source: Str['k], start: usize) -> (Str['k], usize) {
-    var i = start;
-    while i < source.len() && at(&cx, source, i) != b'\n' { i = i + 1usize; }
+fn next_line(&mut cx: Domain!['k], source: Str['k], start: usize) -> (Str['k], usize) {
+    let mut i = start;
+    while i < source.len() && at(&mut cx, source, i) != b'\n' { i = i + 1usize; }
     let line = source.slice(start, i).trim_end(&cx);
     (line, if i < source.len() { i + 1usize } else { i })
 }
 
 forall 'k.
-fn raw_line(&cx: Domain!['k], source: Str['k], start: usize, next: usize) -> Str['k] {
-    let end = if at(&cx, source, next - 1usize) == b'\n' { next - 1usize } else { next };
+fn raw_line(&mut cx: Domain!['k], source: Str['k], start: usize, next: usize) -> Str['k] {
+    let end = if at(&mut cx, source, next - 1usize) == b'\n' { next - 1usize } else { next };
     source.slice(start, end)
 }
 
 forall 'k.
-fn paragraph_line(&cx: Domain!['k], raw: Str['k], continues: bool) -> (Str['k], bool) {
-    let end = if raw.len() > 0usize && at(&cx, raw, raw.len() - 1usize) == b'\r' {
+fn paragraph_line(&mut cx: Domain!['k], raw: Str['k], continues: bool) -> (Str['k], bool) {
+    let end = if raw.len() > 0usize && at(&mut cx, raw, raw.len() - 1usize) == b'\r' {
         raw.len() - 1usize
     } else { raw.len() };
     let content = raw.slice(0usize, end).trim_end(&cx);
     if !continues { return (content, false); }
-    var spaces = 0usize;
-    while spaces < end && at(&cx, raw, end - spaces - 1usize) == b' ' { spaces = spaces + 1usize; }
+    let mut spaces = 0usize;
+    while spaces < end && at(&mut cx, raw, end - spaces - 1usize) == b' ' { spaces = spaces + 1usize; }
     if spaces >= 2usize { return (content, true); }
     if spaces == 0usize && content.len() == end {
-        var slashes = 0usize;
-        while slashes < content.len() && at(&cx, content, content.len() - slashes - 1usize) == b'\\' {
+        let mut slashes = 0usize;
+        while slashes < content.len() && at(&mut cx, content, content.len() - slashes - 1usize) == b'\\' {
             slashes = slashes + 1usize;
         }
         if slashes % 2usize == 1usize { return (content.slice(0usize, content.len() - 1usize), true); }
@@ -80,14 +80,14 @@ fn paragraph_line(&cx: Domain!['k], raw: Str['k], continues: bool) -> (Str['k], 
 }
 
 forall 'k.
-fn paragraph_continues(&cx: Domain!['k], source: Str['k], pos: usize, depth: usize) -> bool {
+fn paragraph_continues(&mut cx: Domain!['k], source: Str['k], pos: usize, depth: usize) -> bool {
     if pos >= source.len() { return false; }
-    let (line, after) = next_line(&cx, source, pos);
-    if line.is_empty() || fence_open(&cx, line).is_some() || thematic_break(&cx, line) ||
+    let (line, after) = next_line(&mut cx, source, pos);
+    if line.is_empty() || fence_open(&mut cx, line).is_some() || thematic_break(&mut cx, line) ||
         (depth == 0usize && line.is(&cx, "<!-- more -->")) ||
-        quote_line(&cx, line).is_some() || starts(&cx, line, "<") ||
-        heading_level(&cx, line) > 0usize { return false; }
-    match list_marker(&cx, line) {
+        quote_line(&mut cx, line).is_some() || starts(&mut cx, line, "<") ||
+        heading_level(&mut cx, line) > 0usize { return false; }
+    match list_marker(&mut cx, line) {
         Some(parts) => {
             let (indent, content_start, ordered) = parts;
             if indent <= 3usize { return false; }
@@ -95,97 +95,97 @@ fn paragraph_continues(&cx: Domain!['k], source: Str['k], pos: usize, depth: usi
         None => (),
     }
     if after < source.len() {
-        let (following, next) = next_line(&cx, source, after);
-        if !indented_code(&cx, line) && table_delimiter(&cx, line, following).is_some() { return false; }
+        let (following, next) = next_line(&mut cx, source, after);
+        if !indented_code(&mut cx, line) && table_delimiter(&mut cx, line, following).is_some() { return false; }
     }
     true
 }
 
 forall 'k.
-fn source_path(&cx: Domain!['k], source: Str['k], path: Str['k]) -> Option[Str['k]] {
-    let absolute = at(&cx, path, 0usize) == b'/';
-    let parts: ArenaVec[Str['k], 'k] = ArenaVec::new(&cx);
+fn source_path(&mut cx: Domain!['k], source: Str['k], path: Str['k]) -> Option[Str['k]] {
+    let absolute = at(&mut cx, path, 0usize) == b'/';
+    let parts: ArenaVec[Str['k], 'k] = ArenaVec::new(&mut cx);
     if !absolute {
-        var i = 0usize;
-        var start = 0usize;
+        let mut i = 0usize;
+        let mut start = 0usize;
         while i < source.len() {
-            if at(&cx, source, i) == b'/' {
-                parts.push(&cx, source.slice(start, i));
+            if at(&mut cx, source, i) == b'/' {
+                parts.push(&mut cx, source.slice(start, i));
                 start = i + 1usize;
             }
             i = i + 1usize;
         }
     }
-    var start = if absolute { 1usize } else { 0usize };
-    var i = start;
+    let mut start = if absolute { 1usize } else { 0usize };
+    let mut i = start;
     while i <= path.len() {
-        if i == path.len() || at(&cx, path, i) == b'/' {
+        if i == path.len() || at(&mut cx, path, i) == b'/' {
             let part = path.slice(start, i);
             if part.is(&cx, "..") {
                 if parts.len(&cx) == 0usize { return Option::None; }
-                let removed = parts.pop(&cx);
-            } else if !part.is_empty() && !part.is(&cx, ".") { parts.push(&cx, part); }
+                let removed = parts.pop(&mut cx);
+            } else if !part.is_empty() && !part.is(&cx, ".") { parts.push(&mut cx, part); }
             start = i + 1usize;
         }
         i = i + 1usize;
     }
-    var key = Buffer!::new();
+    let mut key = Buffer!::new();
     i = 0usize;
     while i < parts.len(&cx) {
         if i > 0usize { key = key.write_byte(b'/'); }
         key = key.write(&cx, parts.at(&cx, i));
         i = i + 1usize;
     }
-    Option::Some.(key.save(&cx))
+    Option::Some.(key.save(&mut cx))
 }
 
 forall 'k.
-fn source_link(&cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str['k] {
-    var end = target.len();
+fn source_link(&mut cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str['k] {
+    let mut end = target.len();
     match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     let path = target.slice(0usize, end);
-    if !path.ends_with(&cx, lit(&cx, ".md")) || starts(&cx, path, "//")
-        || path.find(&cx, lit(&cx, "://"), 0usize).is_some() { return asset_link(&cx, links, target); }
-    let key = match source_path(&cx, links.source, path) {
+    if !path.ends_with(&cx, lit(&mut cx, ".md")) || starts(&mut cx, path, "//")
+        || path.find(&cx, lit(&mut cx, "://"), 0usize).is_some() { return asset_link(&mut cx, links, target); }
+    let key = match source_path(&mut cx, links.source, path) {
         Some(found) => found,
-        None => return asset_link(&cx, links, target),
+        None => return asset_link(&mut cx, links, target),
     };
-    match links.urls.get(&cx, key) {
-        Some(url) => prefix(&cx, links.base,
-            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&cx)),
-        None => asset_link(&cx, links, target),
+    match links.urls.get(&mut cx, key) {
+        Some(url) => prefix(&mut cx, links.base,
+            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&mut cx)),
+        None => asset_link(&mut cx, links, target),
     }
 }
 
 forall 'k.
-fn asset_link(&cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str['k] {
-    if !links.fingerprint_assets { return prefix(&cx, links.base, target); }
-    var end = target.len();
+fn asset_link(&mut cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str['k] {
+    if !links.fingerprint_assets { return prefix(&mut cx, links.base, target); }
+    let mut end = target.len();
     match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     let path = target.slice(0usize, end);
-    if path.is_empty() || starts(&cx, path, "//") || path.find(&cx, lit(&cx, "://"), 0usize).is_some() {
-        return prefix(&cx, links.base, target);
+    if path.is_empty() || starts(&mut cx, path, "//") || path.find(&cx, lit(&mut cx, "://"), 0usize).is_some() {
+        return prefix(&mut cx, links.base, target);
     }
-    let relative = match source_path(&cx, links.source, path) {
+    let relative = match source_path(&mut cx, links.source, path) {
         Some(found) => found,
-        None => return prefix(&cx, links.base, target),
+        None => return prefix(&mut cx, links.base, target),
     };
-    let key = Buffer!::new().write_static("/").write(&cx, relative).save(&cx);
-    match links.asset_urls.get(&cx, key) {
-        Some(url) => prefix(&cx, links.base,
-            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&cx)),
-        None => prefix(&cx, links.base, target),
+    let key = Buffer!::new().write_static("/").write(&cx, relative).save(&mut cx);
+    match links.asset_urls.get(&mut cx, key) {
+        Some(url) => prefix(&mut cx, links.base,
+            Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&mut cx)),
+        None => prefix(&mut cx, links.base, target),
     }
 }
 
 forall 'k.
-fn html_escape(&cx: Domain!['k], out: Buffer!, s: Str['k]) -> Buffer! {
-    var out = out;
-    var i = 0usize;
+fn html_escape(&mut cx: Domain!['k], out: Buffer!, s: Str['k]) -> Buffer! {
+    let mut out = out;
+    let mut i = 0usize;
     while i < s.len() {
-        let c = at(&cx, s, i);
+        let c = at(&mut cx, s, i);
         out = if c == b'&' { out.write_static("&amp;") }
           else if c == b'<' { out.write_static("&lt;") }
           else if c == b'>' { out.write_static("&gt;") }
@@ -202,30 +202,30 @@ fn ascii_punctuation(c: u8) -> bool {
 }
 
 forall 'k.
-fn escaped_at(&cx: Domain!['k], s: Str['k], index: usize) -> bool {
-    var count = 0usize;
-    while count < index && at(&cx, s, index - count - 1usize) == b'\\' {
+fn escaped_at(&mut cx: Domain!['k], s: Str['k], index: usize) -> bool {
+    let mut count = 0usize;
+    while count < index && at(&mut cx, s, index - count - 1usize) == b'\\' {
         count = count + 1usize;
     }
     count % 2usize == 1usize
 }
 
 forall 'k.
-fn find_unescaped(&cx: Domain!['k], s: Str['k], target: u8, start: usize) -> Option[usize] {
-    var pos = start;
+fn find_unescaped(&mut cx: Domain!['k], s: Str['k], target: u8, start: usize) -> Option[usize] {
+    let mut pos = start;
     while pos < s.len() {
-        if at(&cx, s, pos) == target && !escaped_at(&cx, s, pos) { return Option::Some.(pos); }
+        if at(&mut cx, s, pos) == target && !escaped_at(&mut cx, s, pos) { return Option::Some.(pos); }
         pos = pos + 1usize;
     }
     Option::None
 }
 
 forall 'k.
-fn find_unescaped_strong(&cx: Domain!['k], s: Str['k], start: usize) -> Option[usize] {
-    var pos = start;
+fn find_unescaped_strong(&mut cx: Domain!['k], s: Str['k], start: usize) -> Option[usize] {
+    let mut pos = start;
     while pos + 1usize < s.len() {
-        if at(&cx, s, pos) == b'*' && at(&cx, s, pos + 1usize) == b'*' &&
-            !escaped_at(&cx, s, pos) { return Option::Some.(pos); }
+        if at(&mut cx, s, pos) == b'*' && at(&mut cx, s, pos + 1usize) == b'*' &&
+            !escaped_at(&mut cx, s, pos) { return Option::Some.(pos); }
         pos = pos + 1usize;
     }
     Option::None
@@ -241,28 +241,28 @@ fn underscore_space(c: u8) -> bool {
 }
 
 forall 'k.
-fn underscore_run(&cx: Domain!['k], s: Str['k], start: usize) -> usize {
-    var end = start;
-    while at(&cx, s, end) == b'_' { end = end + 1usize; }
+fn underscore_run(&mut cx: Domain!['k], s: Str['k], start: usize) -> usize {
+    let mut end = start;
+    while at(&mut cx, s, end) == b'_' { end = end + 1usize; }
     end - start
 }
 
 forall 'k.
-fn underscore_open(&cx: Domain!['k], s: Str['k], start: usize, width: usize) -> bool {
-    let previous = if start == 0usize { 0u8 } else { at(&cx, s, start - 1usize) };
+fn underscore_open(&mut cx: Domain!['k], s: Str['k], start: usize, width: usize) -> bool {
+    let previous = if start == 0usize { 0u8 } else { at(&mut cx, s, start - 1usize) };
     width <= 2usize && !underscore_word(previous) &&
-        !underscore_space(at(&cx, s, start + width))
+        !underscore_space(at(&mut cx, s, start + width))
 }
 
 forall 'k.
-fn underscore_close(&cx: Domain!['k], s: Str['k], start: usize, width: usize) -> Option[usize] {
-    var pos = start;
+fn underscore_close(&mut cx: Domain!['k], s: Str['k], start: usize, width: usize) -> Option[usize] {
+    let mut pos = start;
     while pos < s.len() {
-        if at(&cx, s, pos) == b'_' {
-            let run = underscore_run(&cx, s, pos);
-            let previous = if pos == 0usize { 0u8 } else { at(&cx, s, pos - 1usize) };
-            if run == width && !escaped_at(&cx, s, pos) && !underscore_space(previous) &&
-                !underscore_word(at(&cx, s, pos + width)) { return Option::Some.(pos); }
+        if at(&mut cx, s, pos) == b'_' {
+            let run = underscore_run(&mut cx, s, pos);
+            let previous = if pos == 0usize { 0u8 } else { at(&mut cx, s, pos - 1usize) };
+            if run == width && !escaped_at(&mut cx, s, pos) && !underscore_space(previous) &&
+                !underscore_word(at(&mut cx, s, pos + width)) { return Option::Some.(pos); }
             pos = pos + run;
         } else { pos = pos + 1usize; }
     }
@@ -270,34 +270,34 @@ fn underscore_close(&cx: Domain!['k], s: Str['k], start: usize, width: usize) ->
 }
 
 forall 'k.
-fn unescape_punctuation(&cx: Domain!['k], s: Str['k]) -> Str['k] {
-    var out = Buffer!::new();
-    var pos = 0usize;
+fn unescape_punctuation(&mut cx: Domain!['k], s: Str['k]) -> Str['k] {
+    let mut out = Buffer!::new();
+    let mut pos = 0usize;
     while pos < s.len() {
-        if at(&cx, s, pos) == b'\\' && ascii_punctuation(at(&cx, s, pos + 1usize)) {
-            out = out.write_byte(at(&cx, s, pos + 1usize));
+        if at(&mut cx, s, pos) == b'\\' && ascii_punctuation(at(&mut cx, s, pos + 1usize)) {
+            out = out.write_byte(at(&mut cx, s, pos + 1usize));
             pos = pos + 2usize;
         } else {
-            out = out.write_byte(at(&cx, s, pos));
+            out = out.write_byte(at(&mut cx, s, pos));
             pos = pos + 1usize;
         }
     }
-    out.save(&cx)
+    out.save(&mut cx)
 }
 
 forall 'k.
-fn backtick_run(&cx: Domain!['k], s: Str['k], start: usize) -> usize {
-    var end = start;
-    while at(&cx, s, end) == b'`' { end = end + 1usize; }
+fn backtick_run(&mut cx: Domain!['k], s: Str['k], start: usize) -> usize {
+    let mut end = start;
+    while at(&mut cx, s, end) == b'`' { end = end + 1usize; }
     end - start
 }
 
 forall 'k.
-fn code_close(&cx: Domain!['k], s: Str['k], start: usize, width: usize) -> Option[usize] {
-    var pos = start;
+fn code_close(&mut cx: Domain!['k], s: Str['k], start: usize, width: usize) -> Option[usize] {
+    let mut pos = start;
     while pos < s.len() {
-        if at(&cx, s, pos) == b'`' {
-            let run = backtick_run(&cx, s, pos);
+        if at(&mut cx, s, pos) == b'`' {
+            let run = backtick_run(&mut cx, s, pos);
             if run == width { return Option::Some.(pos); }
             pos = pos + run;
         } else { pos = pos + 1usize; }
@@ -306,16 +306,16 @@ fn code_close(&cx: Domain!['k], s: Str['k], start: usize, width: usize) -> Optio
 }
 
 forall 'k.
-fn code_content(&cx: Domain!['k], s: Str['k]) -> Str['k] {
-    if s.len() < 2usize || at(&cx, s, 0usize) != b' ' ||
-        at(&cx, s, s.len() - 1usize) != b' ' { return s; }
-    var pos = 0usize;
-    while pos < s.len() && at(&cx, s, pos) == b' ' { pos = pos + 1usize; }
+fn code_content(&mut cx: Domain!['k], s: Str['k]) -> Str['k] {
+    if s.len() < 2usize || at(&mut cx, s, 0usize) != b' ' ||
+        at(&mut cx, s, s.len() - 1usize) != b' ' { return s; }
+    let mut pos = 0usize;
+    while pos < s.len() && at(&mut cx, s, pos) == b' ' { pos = pos + 1usize; }
     if pos == s.len() { s } else { s.slice(1usize, s.len() - 1usize) }
 }
 
 forall 'k.
-fn original_offset(&cx: Domain!['k], links: LinkContext['k], text: Str['k], index: usize) -> Option[usize] {
+fn original_offset(&mut cx: Domain!['k], links: LinkContext['k], text: Str['k], index: usize) -> Option[usize] {
     let start = links.rendered_source.address();
     let address = text.address() + index;
     if address < start || address >= start + links.rendered_source.len() { return Option::None; }
@@ -323,7 +323,7 @@ fn original_offset(&cx: Domain!['k], links: LinkContext['k], text: Str['k], inde
     match links.segments {
         None => Option::Some.(offset),
         Some(segments) => {
-            var i = 0usize;
+            let mut i = 0usize;
             while i < segments.len(&cx) {
                 let segment = segments.at(&cx, i);
                 if offset >= segment.start && offset < segment.start + segment.length {
@@ -337,58 +337,58 @@ fn original_offset(&cx: Domain!['k], links: LinkContext['k], text: Str['k], inde
 }
 
 forall 'k.
-fn mark_source(&cx: Domain!['k], out: Buffer!, text: Str['k], index: usize, links: LinkContext['k]) -> Buffer! {
+fn mark_source(&mut cx: Domain!['k], out: Buffer!, text: Str['k], index: usize, links: LinkContext['k]) -> Buffer! {
     if !links.track_sources { return out; }
-    match original_offset(&cx, links, text, index) {
+    match original_offset(&mut cx, links, text, index) {
         Some(offset) => out.write_static("<!--krayon-md-source:").put(offset).write_static("-->"),
         None => out,
     }
 }
 
 forall 'k.
-fn inline(&cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) -> Buffer! {
-    var out = out;
-    var i = 0usize;
+fn inline(&mut cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) -> Buffer! {
+    let mut out = out;
+    let mut i = 0usize;
     while i < s.len() {
-        let c = at(&cx, s, i);
-        if c == b'\\' && ascii_punctuation(at(&cx, s, i + 1usize)) {
-            out = html_escape(&cx, out, s.slice(i + 1usize, i + 2usize));
+        let c = at(&mut cx, s, i);
+        if c == b'\\' && ascii_punctuation(at(&mut cx, s, i + 1usize)) {
+            out = html_escape(&mut cx, out, s.slice(i + 1usize, i + 2usize));
             i = i + 2usize;
         } else if c == b'`' {
-            let width = backtick_run(&cx, s, i);
-            match code_close(&cx, s, i + width, width) {
+            let width = backtick_run(&mut cx, s, i);
+            match code_close(&mut cx, s, i + width, width) {
                 Some(end) => {
-                    out = html_escape(&cx, out.write_static("<code>"),
-                        code_content(&cx, s.slice(i + width, end))).write_static("</code>");
+                    out = html_escape(&mut cx, out.write_static("<code>"),
+                        code_content(&mut cx, s.slice(i + width, end))).write_static("</code>");
                     i = end + width;
                 },
                 None => { out = out.write(&cx, s.slice(i, i + width)); i = i + width; },
             }
-        } else if c == b'!' && at(&cx, s, i + 1usize) == b'[' {
-            match find_unescaped(&cx, s, b']', i + 2usize) {
+        } else if c == b'!' && at(&mut cx, s, i + 1usize) == b'[' {
+            match find_unescaped(&mut cx, s, b']', i + 2usize) {
                 Some(end) => {
-                    if at(&cx, s, end + 1usize) == b'(' {
-                        match find_unescaped(&cx, s, b')', end + 2usize) {
+                    if at(&mut cx, s, end + 1usize) == b'(' {
+                        match find_unescaped(&mut cx, s, b')', end + 2usize) {
                             Some(close) => {
                                 let destination = s.slice(end + 2usize, close).trim(&cx);
-                                var target = destination;
-                                var title = empty(&cx);
-                                match destination.find(&cx, lit(&cx, " \""), 0usize) {
-                                    Some(split) => if destination.ends_with(&cx, lit(&cx, "\"")) {
+                                let mut target = destination;
+                                let mut title = empty(&mut cx);
+                                match destination.find(&cx, lit(&mut cx, " \""), 0usize) {
+                                    Some(split) => if destination.ends_with(&cx, lit(&mut cx, "\"")) {
                                         target = destination.slice(0usize, split);
                                         title = destination.slice(split + 2usize, destination.len() - 1usize);
                                     },
                                     None => (),
                                 }
-                                out = mark_source(&cx, out, s, i, links);
-                                out = html_escape(&cx, out.write_static("<img src=\""),
-                                    asset_link(&cx, links, unescape_punctuation(&cx, target)))
+                                out = mark_source(&mut cx, out, s, i, links);
+                                out = html_escape(&mut cx, out.write_static("<img src=\""),
+                                    asset_link(&mut cx, links, unescape_punctuation(&mut cx, target)))
                                     .write_static("\" alt=\"");
-                                out = html_escape(&cx, out, unescape_punctuation(&cx, s.slice(i + 2usize, end)))
+                                out = html_escape(&mut cx, out, unescape_punctuation(&mut cx, s.slice(i + 2usize, end)))
                                     .write_static("\"");
                                 if !title.is_empty() {
-                                    out = html_escape(&cx, out.write_static(" title=\""),
-                                        unescape_punctuation(&cx, title)).write_static("\"");
+                                    out = html_escape(&mut cx, out.write_static(" title=\""),
+                                        unescape_punctuation(&mut cx, title)).write_static("\"");
                                 }
                                 out = out.write_static(">");
                                 i = close + 1usize;
@@ -400,16 +400,16 @@ fn inline(&cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) ->
                 None => { out = out.write_byte(c); i = i + 1usize; },
             }
         } else if c == b'[' {
-            match find_unescaped(&cx, s, b']', i + 1usize) {
+            match find_unescaped(&mut cx, s, b']', i + 1usize) {
                 Some(end) => {
-                    if at(&cx, s, end + 1usize) == b'(' {
-                        match find_unescaped(&cx, s, b')', end + 2usize) {
+                    if at(&mut cx, s, end + 1usize) == b'(' {
+                        match find_unescaped(&mut cx, s, b')', end + 2usize) {
                             Some(close) => {
-                                out = mark_source(&cx, out, s, i, links);
-                                out = html_escape(&cx, out.write_static("<a href=\""),
-                                    source_link(&cx, links, unescape_punctuation(&cx, s.slice(end + 2usize, close))))
+                                out = mark_source(&mut cx, out, s, i, links);
+                                out = html_escape(&mut cx, out.write_static("<a href=\""),
+                                    source_link(&mut cx, links, unescape_punctuation(&mut cx, s.slice(end + 2usize, close))))
                                     .write_static("\">");
-                                out = inline(&cx, out, s.slice(i + 1usize, end), links).write_static("</a>");
+                                out = inline(&mut cx, out, s.slice(i + 1usize, end), links).write_static("</a>");
                                 i = close + 1usize;
                             },
                             None => { out = out.write_byte(c); i = i + 1usize; },
@@ -418,28 +418,28 @@ fn inline(&cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) ->
                 },
                 None => { out = out.write_byte(c); i = i + 1usize; },
             }
-        } else if c == b'*' && at(&cx, s, i + 1usize) == b'*' {
-            match find_unescaped_strong(&cx, s, i + 2usize) {
+        } else if c == b'*' && at(&mut cx, s, i + 1usize) == b'*' {
+            match find_unescaped_strong(&mut cx, s, i + 2usize) {
                 Some(end) => {
-                    out = inline(&cx, out.write_static("<strong>"), s.slice(i + 2usize, end), links).write_static("</strong>");
+                    out = inline(&mut cx, out.write_static("<strong>"), s.slice(i + 2usize, end), links).write_static("</strong>");
                     i = end + 2usize;
                 },
                 None => { out = out.write_byte(c); i = i + 1usize; },
             }
         } else if c == b'*' {
-            match find_unescaped(&cx, s, b'*', i + 1usize) {
+            match find_unescaped(&mut cx, s, b'*', i + 1usize) {
                 Some(end) => {
-                    out = inline(&cx, out.write_static("<em>"), s.slice(i + 1usize, end), links).write_static("</em>");
+                    out = inline(&mut cx, out.write_static("<em>"), s.slice(i + 1usize, end), links).write_static("</em>");
                     i = end + 1usize;
                 },
                 None => { out = out.write_byte(c); i = i + 1usize; },
             }
         } else if c == b'_' {
-            let width = underscore_run(&cx, s, i);
-            if underscore_open(&cx, s, i, width) {
-                match underscore_close(&cx, s, i + width, width) {
+            let width = underscore_run(&mut cx, s, i);
+            if underscore_open(&mut cx, s, i, width) {
+                match underscore_close(&mut cx, s, i + width, width) {
                     Some(end) => {
-                        out = inline(&cx, out.write_static(if width == 2usize { "<strong>" } else { "<em>" }),
+                        out = inline(&mut cx, out.write_static(if width == 2usize { "<strong>" } else { "<em>" }),
                             s.slice(i + width, end), links)
                             .write_static(if width == 2usize { "</strong>" } else { "</em>" });
                         i = end + width;
@@ -448,7 +448,7 @@ fn inline(&cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) ->
                 }
             } else { out = out.write(&cx, s.slice(i, i + width)); i = i + width; }
         } else if c == b'&' || c == b'<' || c == b'>' {
-            out = html_escape(&cx, out, s.slice(i, i + 1usize));
+            out = html_escape(&mut cx, out, s.slice(i, i + 1usize));
             i = i + 1usize;
         } else { out = out.write_byte(c); i = i + 1usize; }
     }
@@ -456,61 +456,61 @@ fn inline(&cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) ->
 }
 
 forall 'k.
-fn table_cells(&cx: Domain!['k], line: Str['k]) -> (ArenaVec[Str['k], 'k], bool) {
+fn table_cells(&mut cx: Domain!['k], line: Str['k]) -> (ArenaVec[Str['k], 'k], bool) {
     let text = line.trim(&cx);
-    let cells = ArenaVec::new(&cx);
-    var start = 0usize;
-    var end = text.len();
-    var has_pipe = false;
-    if at(&cx, text, 0usize) == b'|' { start = 1usize; has_pipe = true; }
-    if end > start && at(&cx, text, end - 1usize) == b'|' && !escaped_at(&cx, text, end - 1usize) {
+    let cells = ArenaVec::new(&mut cx);
+    let mut start = 0usize;
+    let mut end = text.len();
+    let mut has_pipe = false;
+    if at(&mut cx, text, 0usize) == b'|' { start = 1usize; has_pipe = true; }
+    if end > start && at(&mut cx, text, end - 1usize) == b'|' && !escaped_at(&mut cx, text, end - 1usize) {
         end = end - 1usize;
         has_pipe = true;
     }
-    var cell_start = start;
-    var pos = start;
+    let mut cell_start = start;
+    let mut pos = start;
     while pos < end {
-        if at(&cx, text, pos) == b'`' {
-            let width = backtick_run(&cx, text, pos);
-            match code_close(&cx, text, pos + width, width) {
+        if at(&mut cx, text, pos) == b'`' {
+            let width = backtick_run(&mut cx, text, pos);
+            match code_close(&mut cx, text, pos + width, width) {
                 Some(close) => { pos = close + width; },
                 None => { pos = pos + width; },
             }
-        } else if at(&cx, text, pos) == b'|' && !escaped_at(&cx, text, pos) {
-            cells.push(&cx, text.slice(cell_start, pos).trim(&cx));
+        } else if at(&mut cx, text, pos) == b'|' && !escaped_at(&mut cx, text, pos) {
+            cells.push(&mut cx, text.slice(cell_start, pos).trim(&cx));
             has_pipe = true;
             cell_start = pos + 1usize;
             pos = pos + 1usize;
         } else { pos = pos + 1usize; }
     }
-    cells.push(&cx, text.slice(cell_start, end).trim(&cx));
+    cells.push(&mut cx, text.slice(cell_start, end).trim(&cx));
     (cells, has_pipe)
 }
 
 forall 'k.
-fn table_delimiter(&cx: Domain!['k], header: Str['k], delimiter: Str['k])
+fn table_delimiter(&mut cx: Domain!['k], header: Str['k], delimiter: Str['k])
     -> Option[ArenaVec[u8, 'k]] {
-    let (headers, header_pipe) = table_cells(&cx, header);
-    let (markers, marker_pipe) = table_cells(&cx, delimiter);
+    let (headers, header_pipe) = table_cells(&mut cx, header);
+    let (markers, marker_pipe) = table_cells(&mut cx, delimiter);
     if !header_pipe && !marker_pipe { return Option::None; }
     if headers.len(&cx) != markers.len(&cx) { return Option::None; }
-    let aligns: ArenaVec[u8, 'k] = ArenaVec::new(&cx);
-    var i = 0usize;
+    let aligns: ArenaVec[u8, 'k] = ArenaVec::new(&mut cx);
+    let mut i = 0usize;
     while i < markers.len(&cx) {
         let cell = markers.at(&cx, i);
-        var start = 0usize;
-        var end = cell.len();
-        let left = at(&cx, cell, start) == b':';
+        let mut start = 0usize;
+        let mut end = cell.len();
+        let left = at(&mut cx, cell, start) == b':';
         if left { start = start + 1usize; }
-        let right = end > start && at(&cx, cell, end - 1usize) == b':';
+        let right = end > start && at(&mut cx, cell, end - 1usize) == b':';
         if right { end = end - 1usize; }
         if start >= end { return Option::None; }
-        var pos = start;
+        let mut pos = start;
         while pos < end {
-            if at(&cx, cell, pos) != b'-' { return Option::None; }
+            if at(&mut cx, cell, pos) != b'-' { return Option::None; }
             pos = pos + 1usize;
         }
-        aligns.push(&cx, if left && right { b'c' } else if left { b'l' }
+        aligns.push(&mut cx, if left && right { b'c' } else if left { b'l' }
             else if right { b'r' } else { 0u8 });
         i = i + 1usize;
     }
@@ -518,11 +518,11 @@ fn table_delimiter(&cx: Domain!['k], header: Str['k], delimiter: Str['k])
 }
 
 forall 'k.
-fn table_row(&cx: Domain!['k], out: Buffer!, line: Str['k], header: bool,
+fn table_row(&mut cx: Domain!['k], out: Buffer!, line: Str['k], header: bool,
     aligns: ArenaVec[u8, 'k], links: LinkContext['k]) -> Buffer! {
-    var out = out.write_static("<tr>\n");
-    let (cells, has_pipe) = table_cells(&cx, line);
-    var i = 0usize;
+    let mut out = out.write_static("<tr>\n");
+    let (cells, has_pipe) = table_cells(&mut cx, line);
+    let mut i = 0usize;
     while i < aligns.len(&cx) {
         out = out.write_static(if header { "<th" } else { "<td" });
         let align = aligns.at(&cx, i);
@@ -530,7 +530,7 @@ fn table_row(&cx: Domain!['k], out: Buffer!, line: Str['k], header: bool,
         else if align == b'r' { out = out.write_static(" align=\"right\""); }
         else if align == b'c' { out = out.write_static(" align=\"center\""); }
         out = out.write_static(">");
-        if i < cells.len(&cx) { out = inline(&cx, out, cells.at(&cx, i), links); }
+        if i < cells.len(&cx) { out = inline(&mut cx, out, cells.at(&cx, i), links); }
         out = out.write_static(if header { "</th>\n" } else { "</td>\n" });
         i = i + 1usize;
     }
@@ -538,18 +538,18 @@ fn table_row(&cx: Domain!['k], out: Buffer!, line: Str['k], header: bool,
 }
 
 forall 'k.
-fn heading_level(&cx: Domain!['k], line: Str['k]) -> usize {
-    var level = 0usize;
-    while level < 6usize && at(&cx, line, level) == b'#' { level = level + 1usize; }
-    if level > 0usize && at(&cx, line, level) == b' ' { level } else { 0usize }
+fn heading_level(&mut cx: Domain!['k], line: Str['k]) -> usize {
+    let mut level = 0usize;
+    while level < 6usize && at(&mut cx, line, level) == b'#' { level = level + 1usize; }
+    if level > 0usize && at(&mut cx, line, level) == b' ' { level } else { 0usize }
 }
 
 forall 'k.
-fn attr_name(&cx: Domain!['k], name: Str['k]) -> bool {
+fn attr_name(&mut cx: Domain!['k], name: Str['k]) -> bool {
     if name.is_empty() { return false; }
-    var i = 0usize;
+    let mut i = 0usize;
     while i < name.len() {
-        let c = at(&cx, name, i);
+        let c = at(&mut cx, name, i);
         if !((c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') ||
             (c >= b'0' && c <= b'9') || c == b'-' || c == b'_' || c == b':') { return false; }
         i = i + 1usize;
@@ -558,17 +558,17 @@ fn attr_name(&cx: Domain!['k], name: Str['k]) -> bool {
 }
 
 forall 'k.
-fn heading_text(&cx: Domain!['k], source: Str['k]) -> Str['k] {
-    var out = Buffer!::new();
-    var i = 0usize;
+fn heading_text(&mut cx: Domain!['k], source: Str['k]) -> Str['k] {
+    let mut out = Buffer!::new();
+    let mut i = 0usize;
     while i < source.len() {
-        let c = at(&cx, source, i);
-        let opening = if c == b'!' && at(&cx, source, i + 1usize) == b'[' { i + 1usize } else { i };
+        let c = at(&mut cx, source, i);
+        let opening = if c == b'!' && at(&mut cx, source, i + 1usize) == b'[' { i + 1usize } else { i };
         if c == b'`' {
-            let width = backtick_run(&cx, source, i);
-            match code_close(&cx, source, i + width, width) {
+            let width = backtick_run(&mut cx, source, i);
+            match code_close(&mut cx, source, i + width, width) {
                 Some(end) => {
-                    out = out.write(&cx, code_content(&cx, source.slice(i + width, end)));
+                    out = out.write(&cx, code_content(&mut cx, source.slice(i + width, end)));
                     i = end + width;
                 },
                 None => {
@@ -577,16 +577,16 @@ fn heading_text(&cx: Domain!['k], source: Str['k]) -> Str['k] {
                 },
             }
         }
-        else if c == b'\\' && ascii_punctuation(at(&cx, source, i + 1usize)) {
-            out = out.write_byte(at(&cx, source, i + 1usize));
+        else if c == b'\\' && ascii_punctuation(at(&mut cx, source, i + 1usize)) {
+            out = out.write_byte(at(&mut cx, source, i + 1usize));
             i = i + 2usize;
         }
-        else if at(&cx, source, opening) == b'[' {
-            match find_unescaped(&cx, source, b']', opening + 1usize) {
-                Some(end) => if at(&cx, source, end + 1usize) == b'(' {
-                    match find_unescaped(&cx, source, b')', end + 2usize) {
+        else if at(&mut cx, source, opening) == b'[' {
+            match find_unescaped(&mut cx, source, b']', opening + 1usize) {
+                Some(end) => if at(&mut cx, source, end + 1usize) == b'(' {
+                    match find_unescaped(&mut cx, source, b')', end + 2usize) {
                         Some(close) => {
-                            out = out.write(&cx, heading_text(&cx, source.slice(opening + 1usize, end)));
+                            out = out.write(&cx, heading_text(&mut cx, source.slice(opening + 1usize, end)));
                             i = close + 1usize;
                         },
                         None => { out = out.write_byte(c); i = i + 1usize; },
@@ -596,11 +596,11 @@ fn heading_text(&cx: Domain!['k], source: Str['k]) -> Str['k] {
             }
         } else if c == b'*' { i = i + 1usize; }
         else if c == b'_' {
-            let width = underscore_run(&cx, source, i);
-            if underscore_open(&cx, source, i, width) {
-                match underscore_close(&cx, source, i + width, width) {
+            let width = underscore_run(&mut cx, source, i);
+            if underscore_open(&mut cx, source, i, width) {
+                match underscore_close(&mut cx, source, i + width, width) {
                     Some(end) => {
-                        out = out.write(&cx, heading_text(&cx, source.slice(i + width, end)));
+                        out = out.write(&cx, heading_text(&mut cx, source.slice(i + width, end)));
                         i = end + width;
                     },
                     None => { out = out.write(&cx, source.slice(i, i + width)); i = i + width; },
@@ -609,17 +609,17 @@ fn heading_text(&cx: Domain!['k], source: Str['k]) -> Str['k] {
         }
         else { out = out.write_byte(c); i = i + 1usize; }
     }
-    out.save(&cx)
+    out.save(&mut cx)
 }
 
 forall 'k.
-fn heading_slug(&cx: Domain!['k], text: Str['k]) -> Str['k] {
-    var out = Buffer!::new();
-    var pending_dash = false;
-    var written = false;
-    var i = 0usize;
+fn heading_slug(&mut cx: Domain!['k], text: Str['k]) -> Str['k] {
+    let mut out = Buffer!::new();
+    let mut pending_dash = false;
+    let mut written = false;
+    let mut i = 0usize;
     while i < text.len() {
-        let c = at(&cx, text, i);
+        let c = at(&mut cx, text, i);
         let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z');
         let digit = c >= b'0' && c <= b'9';
         if letter || digit || c >= 128u8 {
@@ -630,36 +630,36 @@ fn heading_slug(&cx: Domain!['k], text: Str['k]) -> Str['k] {
         } else if c == b' ' || c == b'\t' || c == b'-' || c == b'_' { pending_dash = true; }
         i = i + 1usize;
     }
-    if written { out.save(&cx) } else { out.dispose(); lit(&cx, "section") }
+    if written { out.save(&mut cx) } else { out.dispose(); lit(&mut cx, "section") }
 }
 
 forall 'k.
-fn heading(&cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], level: usize,
+fn heading(&mut cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], level: usize,
     ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], links: LinkContext['k]) -> Result[Buffer!, Str['k]] {
-    var out = out;
-    var text = content;
-    var id = empty(&cx);
-    var classes = Buffer!::new();
-    var has_class = false;
-    if text.ends_with(&cx, lit(&cx, "}")) {
-        match text.find(&cx, lit(&cx, " {"), 0usize) {
+    let mut out = out;
+    let mut text = content;
+    let mut id = empty(&mut cx);
+    let mut classes = Buffer!::new();
+    let mut has_class = false;
+    if text.ends_with(&cx, lit(&mut cx, "}")) {
+        match text.find(&cx, lit(&mut cx, " {"), 0usize) {
             Some(marker) => {
                 let attrs = text.slice(marker + 2usize, text.len() - 1usize);
-                if attrs.is_empty() { classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "empty heading attributes")); }
+                if attrs.is_empty() { classes.dispose(); out.dispose(); return Result::Err.(lit(&mut cx, "empty heading attributes")); }
                 text = text.slice(0usize, marker);
-                var pos = 0usize;
+                let mut pos = 0usize;
                 while pos < attrs.len() {
-                    while pos < attrs.len() && at(&cx, attrs, pos) == b' ' { pos = pos + 1usize; }
+                    while pos < attrs.len() && at(&mut cx, attrs, pos) == b' ' { pos = pos + 1usize; }
                     if pos < attrs.len() {
-                        var end = pos;
-                        while end < attrs.len() && at(&cx, attrs, end) != b' ' { end = end + 1usize; }
+                        let mut end = pos;
+                        while end < attrs.len() && at(&mut cx, attrs, end) != b' ' { end = end + 1usize; }
                         let token = attrs.slice(pos, end);
                         let value = token.slice(1usize, token.len());
-                        if (at(&cx, token, 0usize) != b'#' && at(&cx, token, 0usize) != b'.') || !attr_name(&cx, value) {
-                            classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "invalid heading attribute"));
+                        if (at(&mut cx, token, 0usize) != b'#' && at(&mut cx, token, 0usize) != b'.') || !attr_name(&mut cx, value) {
+                            classes.dispose(); out.dispose(); return Result::Err.(lit(&mut cx, "invalid heading attribute"));
                         }
-                        if at(&cx, token, 0usize) == b'#' {
-                            if !id.is_empty() { classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "duplicate heading ID attribute")); }
+                        if at(&mut cx, token, 0usize) == b'#' {
+                            if !id.is_empty() { classes.dispose(); out.dispose(); return Result::Err.(lit(&mut cx, "duplicate heading ID attribute")); }
                             id = value;
                         } else {
                             if has_class { classes = classes.write_byte(b' '); }
@@ -673,68 +673,68 @@ fn heading(&cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], leve
             None => (),
         }
     }
-    let plain = heading_text(&cx, text);
+    let plain = heading_text(&mut cx, text);
     if !id.is_empty() {
-        if ids.contains(&cx, id) { classes.dispose(); out.dispose(); return Result::Err.(lit(&cx, "duplicate heading ID")); }
+        if ids.contains(&mut cx, id) { classes.dispose(); out.dispose(); return Result::Err.(lit(&mut cx, "duplicate heading ID")); }
     } else {
-        let slug = heading_slug(&cx, plain);
+        let slug = heading_slug(&mut cx, plain);
         id = slug;
-        var number = 2usize;
-        while ids.contains(&cx, id) {
-            id = Buffer!::new().write(&cx, slug).write_byte(b'-').put(number).save(&cx);
+        let mut number = 2usize;
+        while ids.contains(&mut cx, id) {
+            id = Buffer!::new().write(&cx, slug).write_byte(b'-').put(number).save(&mut cx);
             number = number + 1usize;
         }
     }
-    ids.insert(&cx, id, true);
-    headings.push(&cx, Heading.{ level, text: plain, id });
-    out = mark_source(&cx, out, mark, 0usize, links);
+    ids.insert(&mut cx, id, true);
+    headings.push(&mut cx, Heading.{ level, text: plain, id });
+    out = mark_source(&mut cx, out, mark, 0usize, links);
     out = out.write_static("<h").put(level);
     out = out.write_static(" id=\"").write(&cx, id).write_static("\"");
-    let class_text = classes.save(&cx);
+    let class_text = classes.save(&mut cx);
     if !class_text.is_empty() { out = out.write_static(" class=\"").write(&cx, class_text).write_static("\""); }
-    Result::Ok.(inline(&cx, out.write_static(">"), text, links).write_static("</h").put(level).write_static(">\n"))
+    Result::Ok.(inline(&mut cx, out.write_static(">"), text, links).write_static("</h").put(level).write_static(">\n"))
 }
 
 forall 'k.
-fn ordered_marker(&cx: Domain!['k], line: Str['k]) -> usize {
-    var i = 0usize;
-    while at(&cx, line, i) >= b'0' && at(&cx, line, i) <= b'9' { i = i + 1usize; }
-    if i > 0usize && at(&cx, line, i) == b'.' && at(&cx, line, i + 1usize) == b' ' { i + 2usize }
+fn ordered_marker(&mut cx: Domain!['k], line: Str['k]) -> usize {
+    let mut i = 0usize;
+    while at(&mut cx, line, i) >= b'0' && at(&mut cx, line, i) <= b'9' { i = i + 1usize; }
+    if i > 0usize && at(&mut cx, line, i) == b'.' && at(&mut cx, line, i + 1usize) == b' ' { i + 2usize }
     else { 0usize }
 }
 
 forall 'k.
-fn list_marker(&cx: Domain!['k], line: Str['k]) -> Option[(usize, usize, bool)] {
-    var indent = 0usize;
-    while at(&cx, line, indent) == b' ' { indent = indent + 1usize; }
+fn list_marker(&mut cx: Domain!['k], line: Str['k]) -> Option[(usize, usize, bool)] {
+    let mut indent = 0usize;
+    while at(&mut cx, line, indent) == b' ' { indent = indent + 1usize; }
     let marker = line.slice(indent, line.len());
-    if starts(&cx, marker, "- ") || starts(&cx, marker, "* ") || starts(&cx, marker, "+ ") {
+    if starts(&mut cx, marker, "- ") || starts(&mut cx, marker, "* ") || starts(&mut cx, marker, "+ ") {
         Option::Some.((indent, indent + 2usize, false))
     } else {
-        let width = ordered_marker(&cx, marker);
+        let width = ordered_marker(&mut cx, marker);
         if width > 0usize { Option::Some.((indent, indent + width, true)) }
         else { Option::None }
     }
 }
 
 forall 'k.
-fn quote_line(&cx: Domain!['k], line: Str['k]) -> Option[Str['k]] {
-    var indent = 0usize;
-    while indent < 4usize && at(&cx, line, indent) == b' ' { indent = indent + 1usize; }
-    if indent > 3usize || at(&cx, line, indent) != b'>' { return Option::None; }
-    let start = if at(&cx, line, indent + 1usize) == b' ' { indent + 2usize } else { indent + 1usize };
+fn quote_line(&mut cx: Domain!['k], line: Str['k]) -> Option[Str['k]] {
+    let mut indent = 0usize;
+    while indent < 4usize && at(&mut cx, line, indent) == b' ' { indent = indent + 1usize; }
+    if indent > 3usize || at(&mut cx, line, indent) != b'>' { return Option::None; }
+    let start = if at(&mut cx, line, indent + 1usize) == b' ' { indent + 2usize } else { indent + 1usize };
     Option::Some.(line.slice(start, line.len()))
 }
 
 forall 'k.
-fn fence_open(&cx: Domain!['k], line: Str['k]) -> Option[(u8, usize, usize, Str['k])] {
-    var indent = 0usize;
-    while at(&cx, line, indent) == b' ' { indent = indent + 1usize; }
+fn fence_open(&mut cx: Domain!['k], line: Str['k]) -> Option[(u8, usize, usize, Str['k])] {
+    let mut indent = 0usize;
+    while at(&mut cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize { return Option::None; }
-    let marker = at(&cx, line, indent);
+    let marker = at(&mut cx, line, indent);
     if marker != b'`' && marker != b'~' { return Option::None; }
-    var end = indent;
-    while at(&cx, line, end) == marker { end = end + 1usize; }
+    let mut end = indent;
+    while at(&mut cx, line, end) == marker { end = end + 1usize; }
     let width = end - indent;
     if width < 3usize { return Option::None; }
     let info = line.slice(end, line.len()).trim(&cx);
@@ -743,15 +743,15 @@ fn fence_open(&cx: Domain!['k], line: Str['k]) -> Option[(u8, usize, usize, Str[
 }
 
 forall 'k.
-fn fence_close(&cx: Domain!['k], line: Str['k], marker: u8, width: usize) -> bool {
-    var indent = 0usize;
-    while at(&cx, line, indent) == b' ' { indent = indent + 1usize; }
-    if indent > 3usize || at(&cx, line, indent) != marker { return false; }
-    var end = indent;
-    while at(&cx, line, end) == marker { end = end + 1usize; }
+fn fence_close(&mut cx: Domain!['k], line: Str['k], marker: u8, width: usize) -> bool {
+    let mut indent = 0usize;
+    while at(&mut cx, line, indent) == b' ' { indent = indent + 1usize; }
+    if indent > 3usize || at(&mut cx, line, indent) != marker { return false; }
+    let mut end = indent;
+    while at(&mut cx, line, end) == marker { end = end + 1usize; }
     if end - indent < width { return false; }
     while end < line.len() {
-        let c = at(&cx, line, end);
+        let c = at(&mut cx, line, end);
         if c != b' ' && c != b'\t' { return false; }
         end = end + 1usize;
     }
@@ -759,33 +759,33 @@ fn fence_close(&cx: Domain!['k], line: Str['k], marker: u8, width: usize) -> boo
 }
 
 forall 'k.
-fn fence_content(&cx: Domain!['k], line: Str['k], indent: usize) -> Str['k] {
-    var removed = 0usize;
-    while removed < indent && at(&cx, line, removed) == b' ' { removed = removed + 1usize; }
+fn fence_content(&mut cx: Domain!['k], line: Str['k], indent: usize) -> Str['k] {
+    let mut removed = 0usize;
+    while removed < indent && at(&mut cx, line, removed) == b' ' { removed = removed + 1usize; }
     let content = line.slice(removed, line.len());
-    if content.len() > 0usize && at(&cx, content, content.len() - 1usize) == b'\r' {
+    if content.len() > 0usize && at(&mut cx, content, content.len() - 1usize) == b'\r' {
         content.slice(0usize, content.len() - 1usize)
     } else { content }
 }
 
 forall 'k.
-fn indented_code(&cx: Domain!['k], line: Str['k]) -> bool {
-    line.len() >= 4usize && at(&cx, line, 0usize) == b' ' &&
-        at(&cx, line, 1usize) == b' ' && at(&cx, line, 2usize) == b' ' &&
-        at(&cx, line, 3usize) == b' ' && !line.trim(&cx).is_empty()
+fn indented_code(&mut cx: Domain!['k], line: Str['k]) -> bool {
+    line.len() >= 4usize && at(&mut cx, line, 0usize) == b' ' &&
+        at(&mut cx, line, 1usize) == b' ' && at(&mut cx, line, 2usize) == b' ' &&
+        at(&mut cx, line, 3usize) == b' ' && !line.trim(&cx).is_empty()
 }
 
 forall 'k.
-fn thematic_break(&cx: Domain!['k], line: Str['k]) -> bool {
-    var indent = 0usize;
-    while at(&cx, line, indent) == b' ' { indent = indent + 1usize; }
+fn thematic_break(&mut cx: Domain!['k], line: Str['k]) -> bool {
+    let mut indent = 0usize;
+    while at(&mut cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize { return false; }
-    let marker = at(&cx, line, indent);
+    let marker = at(&mut cx, line, indent);
     if marker != b'-' && marker != b'*' && marker != b'_' { return false; }
-    var count = 0usize;
-    var pos = indent;
+    let mut count = 0usize;
+    let mut pos = indent;
     while pos < line.len() {
-        let c = at(&cx, line, pos);
+        let c = at(&mut cx, line, pos);
         if c == marker { count = count + 1usize; }
         else if c != b' ' && c != b'\t' { return false; }
         pos = pos + 1usize;
@@ -794,25 +794,25 @@ fn thematic_break(&cx: Domain!['k], line: Str['k]) -> bool {
 }
 
 forall 'k.
-fn paragraph_text_line(&cx: Domain!['k], line: Str['k]) -> bool {
+fn paragraph_text_line(&mut cx: Domain!['k], line: Str['k]) -> bool {
     let text = line.trim(&cx);
-    !text.is_empty() && !list_marker(&cx, text).is_some() &&
-        !quote_line(&cx, text).is_some() && heading_level(&cx, text) == 0usize &&
-        !thematic_break(&cx, line) && !fence_open(&cx, line).is_some() &&
-        !starts(&cx, text, "<") && !starts(&cx, text, "| ")
+    !text.is_empty() && !list_marker(&mut cx, text).is_some() &&
+        !quote_line(&mut cx, text).is_some() && heading_level(&mut cx, text) == 0usize &&
+        !thematic_break(&mut cx, line) && !fence_open(&mut cx, line).is_some() &&
+        !starts(&mut cx, text, "<") && !starts(&mut cx, text, "| ")
 }
 
 forall 'k.
-fn setext_level(&cx: Domain!['k], line: Str['k]) -> usize {
-    var indent = 0usize;
-    while at(&cx, line, indent) == b' ' { indent = indent + 1usize; }
+fn setext_level(&mut cx: Domain!['k], line: Str['k]) -> usize {
+    let mut indent = 0usize;
+    while at(&mut cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize { return 0usize; }
-    let marker = at(&cx, line, indent);
+    let marker = at(&mut cx, line, indent);
     if marker != b'=' && marker != b'-' { return 0usize; }
-    var pos = indent;
-    while at(&cx, line, pos) == marker { pos = pos + 1usize; }
+    let mut pos = indent;
+    while at(&mut cx, line, pos) == marker { pos = pos + 1usize; }
     while pos < line.len() {
-        let c = at(&cx, line, pos);
+        let c = at(&mut cx, line, pos);
         if c != b' ' && c != b'\t' { return 0usize; }
         pos = pos + 1usize;
     }
@@ -820,40 +820,40 @@ fn setext_level(&cx: Domain!['k], line: Str['k]) -> usize {
 }
 
 forall 'k.
-fn setext_after(&cx: Domain!['k], source: Str['k], next: usize) -> Option[(usize, usize, usize)] {
-    var pos = next;
+fn setext_after(&mut cx: Domain!['k], source: Str['k], next: usize) -> Option[(usize, usize, usize)] {
+    let mut pos = next;
     while pos < source.len() {
-        let (line, after) = next_line(&cx, source, pos);
-        let level = setext_level(&cx, line);
+        let (line, after) = next_line(&mut cx, source, pos);
+        let level = setext_level(&mut cx, line);
         if level > 0usize { return Option::Some.((level, pos, after)); }
-        if !paragraph_text_line(&cx, line) { return Option::None; }
+        if !paragraph_text_line(&mut cx, line) { return Option::None; }
         pos = after;
     }
     Option::None
 }
 
 forall 'k.
-fn item_paragraph_line(&cx: Domain!['k], line: Str['k]) -> bool {
-    match list_marker(&cx, line) {
+fn item_paragraph_line(&mut cx: Domain!['k], line: Str['k]) -> bool {
+    match list_marker(&mut cx, line) {
         Some(parts) => {
             let (indent, content_start, ordered) = parts;
-            paragraph_text_line(&cx, line.slice(content_start, line.len()))
+            paragraph_text_line(&mut cx, line.slice(content_start, line.len()))
         },
-        None => paragraph_text_line(&cx, line),
+        None => paragraph_text_line(&mut cx, line),
     }
 }
 
 // A blank line between items or between blocks in an item makes the whole
 // list loose, including items that precede the blank line.
 forall 'k.
-fn loose_list(&cx: Domain!['k], source: Str['k], next: usize,
+fn loose_list(&mut cx: Domain!['k], source: Str['k], next: usize,
     indent: usize, content_indent: usize, ordered: bool, first_content: Str['k]) -> bool {
-    var pos = next;
-    var blank = false;
-    var fenced = false;
-    var fence_marker = 0u8;
-    var fence_width = 0usize;
-    match fence_open(&cx, first_content) {
+    let mut pos = next;
+    let mut blank = false;
+    let mut fenced = false;
+    let mut fence_marker = 0u8;
+    let mut fence_width = 0usize;
+    match fence_open(&mut cx, first_content) {
         Some(parts) => {
             let (marker, width, indent, info) = parts;
             fenced = true;
@@ -862,23 +862,23 @@ fn loose_list(&cx: Domain!['k], source: Str['k], next: usize,
         },
         None => (),
     }
-    var lazy_paragraph = item_paragraph_line(&cx, first_content);
+    let mut lazy_paragraph = item_paragraph_line(&mut cx, first_content);
     while pos < source.len() {
-        let (line, after) = next_line(&cx, source, pos);
+        let (line, after) = next_line(&mut cx, source, pos);
         pos = after;
         if line.is_empty() {
             if !fenced { blank = true; lazy_paragraph = false; }
         }
         else {
-            var line_indent = 0usize;
-            while at(&cx, line, line_indent) == b' ' { line_indent = line_indent + 1usize; }
+            let mut line_indent = 0usize;
+            while at(&mut cx, line, line_indent) == b' ' { line_indent = line_indent + 1usize; }
             if fenced && line_indent >= content_indent {
-                if fence_close(&cx, line.slice(content_indent, line.len()), fence_marker, fence_width) {
+                if fence_close(&mut cx, line.slice(content_indent, line.len()), fence_marker, fence_width) {
                     fenced = false;
                 }
             } else {
                 fenced = false;
-                let marker = list_marker(&cx, line);
+                let marker = list_marker(&mut cx, line);
                 let same_item_level = match marker {
                     Some(parts) => {
                         let (item_indent, item_content, item_ordered) = parts;
@@ -887,7 +887,7 @@ fn loose_list(&cx: Domain!['k], source: Str['k], next: usize,
                     None => false,
                 };
                 if !same_item_level && line_indent < content_indent {
-                    if blank || !lazy_paragraph || !paragraph_text_line(&cx, line) { return false; }
+                    if blank || !lazy_paragraph || !paragraph_text_line(&mut cx, line) { return false; }
                 }
                 if blank { return true; }
                 blank = false;
@@ -901,7 +901,7 @@ fn loose_list(&cx: Domain!['k], source: Str['k], next: usize,
                     }
                 } else if line_indent >= content_indent { line.slice(content_indent, line.len()) }
                 else { line };
-                match fence_open(&cx, content) {
+                match fence_open(&mut cx, content) {
                     Some(parts) => {
                         let (opened, width, indent, info) = parts;
                         fenced = true;
@@ -909,7 +909,7 @@ fn loose_list(&cx: Domain!['k], source: Str['k], next: usize,
                         fence_width = width;
                         lazy_paragraph = false;
                     },
-                    None => { lazy_paragraph = item_paragraph_line(&cx, content); },
+                    None => { lazy_paragraph = item_paragraph_line(&mut cx, content); },
                 }
             }
         }
@@ -918,17 +918,17 @@ fn loose_list(&cx: Domain!['k], source: Str['k], next: usize,
 }
 
 forall 'k.
-fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkContext['k],
+fn render_list(&mut cx: Domain!['k], source: Str['k], start: usize, links: LinkContext['k],
     ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], depth: usize)
     -> Result[(Buffer!, usize), Str['k]] {
-    let (first, first_after) = next_line(&cx, source, start);
-    let (indent, content_indent, ordered) = match list_marker(&cx, first) {
+    let (first, first_after) = next_line(&mut cx, source, start);
+    let (indent, content_indent, ordered) = match list_marker(&mut cx, first) {
         Some(parts) => parts,
-        None => return Result::Err.(lit(&cx, "invalid Markdown list marker")),
+        None => return Result::Err.(lit(&mut cx, "invalid Markdown list marker")),
     };
-    let loose = loose_list(&cx, source, first_after, indent, content_indent, ordered,
+    let loose = loose_list(&mut cx, source, first_after, indent, content_indent, ordered,
         first.slice(content_indent, first.len()));
-    var out = Buffer!::new();
+    let mut out = Buffer!::new();
     if ordered {
         out = out.write_static("<ol");
         let start_number = first.slice(indent, content_indent - 2usize);
@@ -937,11 +937,11 @@ fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
         }
         out = out.write_static(">\n");
     } else { out = out.write_static("<ul>\n"); }
-    var pos = start;
-    var gathering = true;
+    let mut pos = start;
+    let mut gathering = true;
     while gathering && pos < source.len() {
-        let (line, after) = next_line(&cx, source, pos);
-        let marker = list_marker(&cx, line);
+        let (line, after) = next_line(&mut cx, source, pos);
+        let marker = list_marker(&mut cx, line);
         let same_level = match marker {
             Some(parts) => {
                 let (item_indent, item_content, item_ordered) = parts;
@@ -958,21 +958,21 @@ fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                 },
                 None => 0usize,
             };
-            var body = Buffer!::new();
-            let segments = ArenaVec::new(&cx);
-            let first_raw = raw_line(&cx, source, pos, after);
+            let mut body = Buffer!::new();
+            let segments = ArenaVec::new(&mut cx);
+            let first_raw = raw_line(&mut cx, source, pos, after);
             let first_content = first_raw.slice(item_content, first_raw.len());
-            match original_offset(&cx, links, first_content, 0usize) {
-                Some(offset) => segments.push(&cx, SourceSegment.{ start: 0usize, length: first_content.len(), original: offset }),
+            match original_offset(&mut cx, links, first_content, 0usize) {
+                Some(offset) => segments.push(&mut cx, SourceSegment.{ start: 0usize, length: first_content.len(), original: offset }),
                 None => (),
             }
             body = body.write(&cx, first_content).write_byte(b'\n');
             pos = after;
-            var reading_item = true;
-            var fenced = false;
-            var fence_marker = 0u8;
-            var fence_width = 0usize;
-            match fence_open(&cx, first_content) {
+            let mut reading_item = true;
+            let mut fenced = false;
+            let mut fence_marker = 0u8;
+            let mut fence_width = 0usize;
+            match fence_open(&mut cx, first_content) {
                 Some(parts) => {
                     let (marker, width, indent, info) = parts;
                     fenced = true;
@@ -981,17 +981,17 @@ fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                 },
                 None => (),
             }
-            var lazy_paragraph = item_paragraph_line(&cx, first_content);
+            let mut lazy_paragraph = item_paragraph_line(&mut cx, first_content);
             while reading_item && pos < source.len() {
-                let (following, next) = next_line(&cx, source, pos);
+                let (following, next) = next_line(&mut cx, source, pos);
                 if following.is_empty() {
                     body = body.write_byte(b'\n');
                     pos = next;
                     if !fenced { lazy_paragraph = false; }
                 } else {
-                    var following_indent = 0usize;
-                    while at(&cx, following, following_indent) == b' ' { following_indent = following_indent + 1usize; }
-                    let following_marker = list_marker(&cx, following);
+                    let mut following_indent = 0usize;
+                    while at(&mut cx, following, following_indent) == b' ' { following_indent = following_indent + 1usize; }
+                    let following_marker = list_marker(&mut cx, following);
                     let next_item = match following_marker {
                         Some(parts) => {
                             let (next_indent, next_content, next_ordered) = parts;
@@ -1000,23 +1000,23 @@ fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                         None => false,
                     };
                     let lazy_line = following_indent < item_content && lazy_paragraph &&
-                        paragraph_text_line(&cx, following);
+                        paragraph_text_line(&mut cx, following);
                     if next_item || (following_indent < item_content && !lazy_line) { reading_item = false; }
                     else {
-                        let following_raw = raw_line(&cx, source, pos, next);
+                        let following_raw = raw_line(&mut cx, source, pos, next);
                         let content = if lazy_line { following_raw.slice(following_indent, following_raw.len()) }
                             else { following_raw.slice(item_content, following_raw.len()) };
-                        match original_offset(&cx, links, content, 0usize) {
-                            Some(offset) => segments.push(&cx, SourceSegment.{ start: &body.len(), length: content.len(), original: offset }),
+                        match original_offset(&mut cx, links, content, 0usize) {
+                            Some(offset) => segments.push(&mut cx, SourceSegment.{ start: &body.len(), length: content.len(), original: offset }),
                             None => (),
                         }
                         body = body.write(&cx, content).write_byte(b'\n');
                         pos = next;
                         if fenced {
-                            if fence_close(&cx, content, fence_marker, fence_width) { fenced = false; }
+                            if fence_close(&mut cx, content, fence_marker, fence_width) { fenced = false; }
                             lazy_paragraph = false;
                         } else {
-                            match fence_open(&cx, content) {
+                            match fence_open(&mut cx, content) {
                                 Some(parts) => {
                                     let (opened, width, indent, info) = parts;
                                     fenced = true;
@@ -1024,17 +1024,17 @@ fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                                     fence_width = width;
                                     lazy_paragraph = false;
                                 },
-                                None => { lazy_paragraph = item_paragraph_line(&cx, content); },
+                                None => { lazy_paragraph = item_paragraph_line(&mut cx, content); },
                             }
                         }
                     }
                 }
             }
-            let body_source = body.save(&cx);
+            let body_source = body.save(&mut cx);
             let body_links = LinkContext.{ base: links.base, urls: links.urls, asset_urls: links.asset_urls,
                 fingerprint_assets: links.fingerprint_assets, source: links.source,
                 rendered_source: body_source, segments: Option::Some.(segments), track_sources: links.track_sources };
-            let inner = match render_blocks(&cx, body_source, body_links, ids, headings, depth + 1usize, !loose) {
+            let inner = match render_blocks(&mut cx, body_source, body_links, ids, headings, depth + 1usize, !loose) {
                 Ok(html) => html,
                 Err(message) => { out.dispose(); return Result::Err.(message); },
             };
@@ -1046,32 +1046,32 @@ fn render_list(&cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
 }
 
 forall 'k.
-fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
+fn render_blocks(&mut cx: Domain!['k], source: Str['k], links: LinkContext['k],
     ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], depth: usize,
     tight_item: bool) -> Result[Buffer!, Str['k]] {
-    if depth >= 32usize { return Result::Err.(lit(&cx, "Markdown containers nested too deeply")); }
-    var out = Buffer!::new();
-    var pos = 0usize;
-    var paragraph = false;
-    var paragraph_compact = false;
-    var compact_allowed = tight_item;
-    var pending_break = false;
-    var code = false;
-    var code_lang = empty(&cx);
-    var code_marker = 0u8;
-    var code_width = 0usize;
-    var code_indent = 0usize;
-    var code_comment = false;
-    var table = false;
-    var table_aligns: ArenaVec[u8, 'k] = ArenaVec::new(&cx);
+    if depth >= 32usize { return Result::Err.(lit(&mut cx, "Markdown containers nested too deeply")); }
+    let mut out = Buffer!::new();
+    let mut pos = 0usize;
+    let mut paragraph = false;
+    let mut paragraph_compact = false;
+    let mut compact_allowed = tight_item;
+    let mut pending_break = false;
+    let mut code = false;
+    let mut code_lang = empty(&mut cx);
+    let mut code_marker = 0u8;
+    let mut code_width = 0usize;
+    let mut code_indent = 0usize;
+    let mut code_comment = false;
+    let mut table = false;
+    let mut table_aligns: ArenaVec[u8, 'k] = ArenaVec::new(&mut cx);
     while pos < source.len() {
         let line_start = pos;
-        let (line, next) = next_line(&cx, source, pos);
+        let (line, next) = next_line(&mut cx, source, pos);
         pos = next;
-        let raw = raw_line(&cx, source, line_start, next);
-        let marker = list_marker(&cx, line);
-        let quoted = quote_line(&cx, raw);
-        let opening = fence_open(&cx, line);
+        let raw = raw_line(&mut cx, source, line_start, next);
+        let marker = list_marker(&mut cx, line);
+        let quoted = quote_line(&mut cx, raw);
+        let opening = fence_open(&mut cx, line);
         let use_marker = match marker {
             Some(parts) => {
                 let (indent, content_start, ordered) = parts;
@@ -1079,28 +1079,28 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
             },
             None => false,
         };
-        if table && (line.is_empty() || opening.is_some() || thematic_break(&cx, line) ||
+        if table && (line.is_empty() || opening.is_some() || thematic_break(&mut cx, line) ||
             (depth == 0usize && line.is(&cx, "<!-- more -->")) || quoted.is_some() ||
-            starts(&cx, line, "<") || heading_level(&cx, line) > 0usize || use_marker) {
+            starts(&mut cx, line, "<") || heading_level(&mut cx, line) > 0usize || use_marker) {
             out = out.write_static("</tbody>\n</table>\n");
             table = false;
         }
-        let table_start = if !table && !indented_code(&cx, raw) && pos < source.len() {
-            let (following, after) = next_line(&cx, source, pos);
-            match table_delimiter(&cx, line, following) {
+        let table_start = if !table && !indented_code(&mut cx, raw) && pos < source.len() {
+            let (following, after) = next_line(&mut cx, source, pos);
+            match table_delimiter(&mut cx, line, following) {
                 Some(aligns) => Option::Some.((aligns, after)),
                 None => Option::None,
             }
         } else { Option::None };
         if code {
-            if fence_close(&cx, line, code_marker, code_width) {
+            if fence_close(&mut cx, line, code_marker, code_width) {
                 out = out.write_static("</code></pre>\n");
                 code = false;
-                code_lang = empty(&cx);
+                code_lang = empty(&mut cx);
                 code_comment = false;
             } else {
                 let (rendered, next_comment) = render_line_state(&cx, code_lang,
-                    fence_content(&cx, raw, code_indent), code_comment);
+                    fence_content(&mut cx, raw, code_indent), code_comment);
                 code_comment = next_comment;
                 out = out.put(rendered).write_byte(b'\n');
             }
@@ -1121,36 +1121,36 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 None => (),
             }
             out = out.write_static("<pre><code");
-            if !code_lang.is_empty() { out = html_escape(&cx, out.write_static(" class=\"language-"), code_lang).write_static("\""); }
+            if !code_lang.is_empty() { out = html_escape(&mut cx, out.write_static(" class=\"language-"), code_lang).write_static("\""); }
             out = out.write_static(">"); code = true;
             code_comment = false;
-        } else if !paragraph && !table && indented_code(&cx, raw) {
+        } else if !paragraph && !table && indented_code(&mut cx, raw) {
             compact_allowed = false;
-            out = html_escape(&cx, out.write_static("<pre><code>"),
-                fence_content(&cx, raw.slice(4usize, raw.len()), 0usize)).write_byte(b'\n');
-            var pending_blank = 0usize;
-            var gathering = true;
+            out = html_escape(&mut cx, out.write_static("<pre><code>"),
+                fence_content(&mut cx, raw.slice(4usize, raw.len()), 0usize)).write_byte(b'\n');
+            let mut pending_blank = 0usize;
+            let mut gathering = true;
             while gathering && pos < source.len() {
-                let (following, after) = next_line(&cx, source, pos);
+                let (following, after) = next_line(&mut cx, source, pos);
                 if following.is_empty() {
                     pending_blank = pending_blank + 1usize;
                     pos = after;
                 } else {
-                    let following_raw = raw_line(&cx, source, pos, after);
-                    if indented_code(&cx, following_raw) {
+                    let following_raw = raw_line(&mut cx, source, pos, after);
+                    if indented_code(&mut cx, following_raw) {
                         while pending_blank > 0usize {
                             out = out.write_byte(b'\n');
                             pending_blank = pending_blank - 1usize;
                         }
-                        out = html_escape(&cx, out,
-                            fence_content(&cx, following_raw.slice(4usize, following_raw.len()), 0usize))
+                        out = html_escape(&mut cx, out,
+                            fence_content(&mut cx, following_raw.slice(4usize, following_raw.len()), 0usize))
                             .write_byte(b'\n');
                         pos = after;
                     } else { gathering = false; }
                 }
             }
             out = out.write_static("</code></pre>\n");
-        } else if thematic_break(&cx, line) {
+        } else if thematic_break(&mut cx, line) {
             if paragraph {
                 if !paragraph_compact { out = out.write_static("</p>\n"); }
                 paragraph = false;
@@ -1176,26 +1176,26 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 paragraph = false;
             }
             compact_allowed = false;
-            var quote = Buffer!::new();
-            let segments = ArenaVec::new(&cx);
+            let mut quote = Buffer!::new();
+            let segments = ArenaVec::new(&mut cx);
             match quoted {
                 Some(content) => {
-                    match original_offset(&cx, links, content, 0usize) {
-                        Some(offset) => segments.push(&cx, SourceSegment.{ start: &quote.len(), length: content.len(), original: offset }),
+                    match original_offset(&mut cx, links, content, 0usize) {
+                        Some(offset) => segments.push(&mut cx, SourceSegment.{ start: &quote.len(), length: content.len(), original: offset }),
                         None => (),
                     }
                     quote = quote.write(&cx, content).write_byte(b'\n');
                 },
                 None => (),
             }
-            var gathering = true;
+            let mut gathering = true;
             while gathering && pos < source.len() {
-                let (following, after) = next_line(&cx, source, pos);
-                let following_raw = raw_line(&cx, source, pos, after);
-                match quote_line(&cx, following_raw) {
+                let (following, after) = next_line(&mut cx, source, pos);
+                let following_raw = raw_line(&mut cx, source, pos, after);
+                match quote_line(&mut cx, following_raw) {
                     Some(content) => {
-                        match original_offset(&cx, links, content, 0usize) {
-                            Some(offset) => segments.push(&cx, SourceSegment.{ start: &quote.len(), length: content.len(), original: offset }),
+                        match original_offset(&mut cx, links, content, 0usize) {
+                            Some(offset) => segments.push(&mut cx, SourceSegment.{ start: &quote.len(), length: content.len(), original: offset }),
                             None => (),
                         }
                         quote = quote.write(&cx, content).write_byte(b'\n');
@@ -1204,30 +1204,30 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                     None => { gathering = false; },
                 }
             }
-            let quoted_source = quote.save(&cx);
+            let quoted_source = quote.save(&mut cx);
             let quote_links = LinkContext.{ base: links.base, urls: links.urls, asset_urls: links.asset_urls,
                 fingerprint_assets: links.fingerprint_assets, source: links.source,
                 rendered_source: quoted_source, segments: Option::Some.(segments), track_sources: links.track_sources };
-            let inner = match render_blocks(&cx, quoted_source, quote_links, ids, headings, depth + 1usize, false) {
+            let inner = match render_blocks(&mut cx, quoted_source, quote_links, ids, headings, depth + 1usize, false) {
                 Ok(html) => html,
                 Err(message) => { out.dispose(); return Result::Err.(message); },
             };
             out = out.write_static("<blockquote>\n").put(inner).write_static("</blockquote>\n");
-        } else if starts(&cx, line, "<") {
+        } else if starts(&mut cx, line, "<") {
             if paragraph {
                 if !paragraph_compact { out = out.write_static("</p>\n"); }
                 paragraph = false;
             }
             compact_allowed = false;
             out = out.write(&cx, line).write_byte(b'\n');
-        } else if heading_level(&cx, line) > 0usize {
+        } else if heading_level(&mut cx, line) > 0usize {
             if paragraph {
                 if !paragraph_compact { out = out.write_static("</p>\n"); }
                 paragraph = false;
             }
             compact_allowed = false;
-            let level = heading_level(&cx, line);
-            out = match heading(&cx, out, line.slice(level + 1usize, line.len()), line,
+            let level = heading_level(&mut cx, line);
+            out = match heading(&mut cx, out, line.slice(level + 1usize, line.len()), line,
                 level, ids, headings, links) {
                 Ok(html) => html,
                 Err(message) => return Result::Err.(message),
@@ -1238,7 +1238,7 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 paragraph = false;
             }
             compact_allowed = false;
-            let (list, after_list) = match render_list(&cx, source, line_start,
+            let (list, after_list) = match render_list(&mut cx, source, line_start,
                 links, ids, headings, depth) {
                 Ok(rendered) => rendered,
                 Err(message) => { out.dispose(); return Result::Err.(message); },
@@ -1251,13 +1251,13 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 paragraph = false;
             }
             compact_allowed = false;
-            if table { out = table_row(&cx, out, line, false, table_aligns, links); }
+            if table { out = table_row(&mut cx, out, line, false, table_aligns, links); }
             else {
                 match table_start {
                     Some(parts) => {
                         let (aligns, after) = parts;
                         table_aligns = aligns;
-                        out = table_row(&cx, out.write_static("<table>\n<thead>\n"), line,
+                        out = table_row(&mut cx, out.write_static("<table>\n<thead>\n"), line,
                             true, table_aligns, links).write_static("</thead>\n<tbody>\n");
                         table = true;
                         pos = after;
@@ -1266,29 +1266,29 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 }
             }
         } else {
-            let setext = if !paragraph { setext_after(&cx, source, pos) } else { Option::None };
+            let setext = if !paragraph { setext_after(&mut cx, source, pos) } else { Option::None };
             match setext {
                 Some(parts) => {
                     let (level, underline_start, underline_after) = parts;
-                    var joined = Buffer!::new();
-                    let segments = ArenaVec::new(&cx);
-                    var scan = line_start;
+                    let mut joined = Buffer!::new();
+                    let segments = ArenaVec::new(&mut cx);
+                    let mut scan = line_start;
                     while scan < underline_start {
-                        let (part, after) = next_line(&cx, source, scan);
-                        let content = raw_line(&cx, source, scan, after).trim(&cx);
+                        let (part, after) = next_line(&mut cx, source, scan);
+                        let content = raw_line(&mut cx, source, scan, after).trim(&cx);
                         if scan > line_start { joined = joined.write_byte(b' '); }
-                        match original_offset(&cx, links, content, 0usize) {
-                            Some(offset) => segments.push(&cx, SourceSegment.{ start: &joined.len(), length: content.len(), original: offset }),
+                        match original_offset(&mut cx, links, content, 0usize) {
+                            Some(offset) => segments.push(&mut cx, SourceSegment.{ start: &joined.len(), length: content.len(), original: offset }),
                             None => (),
                         }
                         joined = joined.write(&cx, content);
                         scan = after;
                     }
-                    let heading_source = joined.save(&cx);
+                    let heading_source = joined.save(&mut cx);
                     let heading_links = LinkContext.{ base: links.base, urls: links.urls, asset_urls: links.asset_urls,
                         fingerprint_assets: links.fingerprint_assets, source: links.source,
                         rendered_source: heading_source, segments: Option::Some.(segments), track_sources: links.track_sources };
-                    out = match heading(&cx, out, heading_source, heading_source, level,
+                    out = match heading(&mut cx, out, heading_source, heading_source, level,
                         ids, headings, heading_links) {
                         Ok(html) => html,
                         Err(message) => return Result::Err.(message),
@@ -1304,9 +1304,9 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
                         compact_allowed = false;
                     } else if pending_break { out = out.write_static("<br>\n"); }
                     else { out = out.write_byte(b' '); }
-                    let (content, hard_break) = paragraph_line(&cx, raw,
-                        paragraph_continues(&cx, source, pos, depth));
-                    out = inline(&cx, out, content, links);
+                    let (content, hard_break) = paragraph_line(&mut cx, raw,
+                        paragraph_continues(&mut cx, source, pos, depth));
+                    out = inline(&mut cx, out, content, links);
                     pending_break = hard_break;
                 },
             }
@@ -1319,13 +1319,13 @@ fn render_blocks(&cx: Domain!['k], source: Str['k], links: LinkContext['k],
 }
 
 forall 'k.
-fn markdown(&cx: Domain!['k], source: Str['k], base: Str['k],
+fn markdown(&mut cx: Domain!['k], source: Str['k], base: Str['k],
     urls: ArenaMap[Str['k], Str['k], 'k], asset_urls: ArenaMap[Str['k], Str['k], 'k],
     fingerprint_assets: bool, current: Str['k], track_sources: bool)
     -> Result[(Buffer!, ArenaVec[Heading['k], 'k]), Str['k]] {
-    let headings = ArenaVec::new(&cx);
+    let headings = ArenaVec::new(&mut cx);
     let links = LinkContext.{ base, urls, asset_urls, fingerprint_assets, source: current,
         rendered_source: source, segments: Option::None, track_sources };
-    let html = render_blocks(&cx, source, links, ArenaMap::new(&cx), headings, 0usize, false)?;
+    let html = render_blocks(&mut cx, source, links, ArenaMap::new(&mut cx), headings, 0usize, false)?;
     Result::Ok.((html, headings))
 }

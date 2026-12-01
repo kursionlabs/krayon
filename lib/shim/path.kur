@@ -11,20 +11,20 @@ use std::str::Str;
 /// insert `/` unless `left` already ends with it. Empty fragments return the
 /// other fragment unchanged. This does not normalize `.` or `..`.
 forall 'k.
-fn join(&cx: Domain!['k], left: Str['k], right: Str['k]) -> Str['k] {
+fn join(&mut cx: Domain!['k], left: Str['k], right: Str['k]) -> Str['k] {
     if right.is_empty() { return left; }
     if right.byte_or_zero(&cx, 0usize) == b'/' { return right; }
     if left.is_empty() { return right; }
     let separator = if left.byte_or_zero(&cx, left.len() - 1usize) == b'/' { "" } else { "/" };
-    Buffer!::new().write(&cx, left).write_static(separator).write(&cx, right).save(&cx)
+    Buffer!::new().write(&cx, left).write_static(separator).write(&cx, right).save(&mut cx)
 }
 
 /// Bytes before the final `/`, or an empty span if there is no separator.
 /// `/` is its own parent; the parent of `/file` is `/`, and of `dir/` is `dir`.
 forall 'k.
-fn parent(&cx: Domain!['k], path: Str['k]) -> Str['k] {
+fn parent(&mut cx: Domain!['k], path: Str['k]) -> Str['k] {
     if path.len() == 1usize && path.byte_or_zero(&cx, 0usize) == b'/' { return path; }
-    var i = path.len();
+    let mut i = path.len();
     while i > 0usize {
         i = i - 1usize;
         if path.byte_or_zero(&cx, i) == b'/' {
@@ -37,8 +37,8 @@ fn parent(&cx: Domain!['k], path: Str['k]) -> Str['k] {
 /// Bytes after the final `/`, or all of `path` if there is no separator.
 /// `/` and paths ending in `/` have an empty basename; `/file` has `file`.
 forall 'k.
-fn basename(&cx: Domain!['k], path: Str['k]) -> Str['k] {
-    var i = path.len();
+fn basename(&mut cx: Domain!['k], path: Str['k]) -> Str['k] {
+    let mut i = path.len();
     while i > 0usize {
         i = i - 1usize;
         if path.byte_or_zero(&cx, i) == b'/' { return path.slice(i + 1usize, path.len()); }

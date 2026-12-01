@@ -69,10 +69,10 @@ exposed struct LinkTarget {
 }
 
 forall 'k.
-fn lit(&cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&cx, text) }
+fn lit(&mut cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&mut cx, text) }
 
 forall 'k.
-fn at(&cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx, i) }
+fn at(&mut cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx, i) }
 
 fn lower(c: u8) -> u8 { if c >= b'A' && c <= b'Z' { c + 32u8 } else { c } }
 fn space(c: u8) -> bool { c == b' ' || c == b'\n' || c == b'\r' || c == b'\t' }
@@ -82,101 +82,101 @@ fn name_byte(c: u8) -> bool {
 }
 
 forall 'k.
-fn equal_ci(&cx: Domain!['k], text: Str['k], expected: Str['static]) -> bool {
-    let expected = lit(&cx, expected);
+fn equal_ci(&mut cx: Domain!['k], text: Str['k], expected: Str['static]) -> bool {
+    let expected = lit(&mut cx, expected);
     if text.len() != expected.len() { return false; }
-    var i = 0usize;
+    let mut i = 0usize;
     while i < text.len() {
-        if lower(at(&cx, text, i)) != lower(at(&cx, expected, i)) { return false; }
+        if lower(at(&mut cx, text, i)) != lower(at(&mut cx, expected, i)) { return false; }
         i = i + 1usize;
     }
     true
 }
 
 forall 'k.
-fn starts_ci(&cx: Domain!['k], text: Str['k], at_pos: usize, expected: Str['static]) -> bool {
-    let expected = lit(&cx, expected);
+fn starts_ci(&mut cx: Domain!['k], text: Str['k], at_pos: usize, expected: Str['static]) -> bool {
+    let expected = lit(&mut cx, expected);
     if at_pos + expected.len() > text.len() { return false; }
-    var i = 0usize;
+    let mut i = 0usize;
     while i < expected.len() {
-        if lower(at(&cx, text, at_pos + i)) != lower(at(&cx, expected, i)) { return false; }
+        if lower(at(&mut cx, text, at_pos + i)) != lower(at(&mut cx, expected, i)) { return false; }
         i = i + 1usize;
     }
     true
 }
 
 forall 'k.
-fn scan_srcset(&cx: Domain!['k], value: Str['k], base: usize,
+fn scan_srcset(&mut cx: Domain!['k], value: Str['k], base: usize,
     targets: ArenaVec[LinkTarget['k], 'k]) -> () {
-    var pos = 0usize;
+    let mut pos = 0usize;
     while pos < value.len() {
-        while pos < value.len() && (space(at(&cx, value, pos)) || at(&cx, value, pos) == b',') {
+        while pos < value.len() && (space(at(&mut cx, value, pos)) || at(&mut cx, value, pos) == b',') {
             pos = pos + 1usize;
         }
         let start = pos;
-        while pos < value.len() && !space(at(&cx, value, pos)) { pos = pos + 1usize; }
-        var end = pos;
-        while end > start && at(&cx, value, end - 1usize) == b',' { end = end - 1usize; }
-        if end > start { targets.push(&cx, LinkTarget.{ value: html_value(&cx, value.slice(start, end)),
+        while pos < value.len() && !space(at(&mut cx, value, pos)) { pos = pos + 1usize; }
+        let mut end = pos;
+        while end > start && at(&mut cx, value, end - 1usize) == b',' { end = end - 1usize; }
+        if end > start { targets.push(&mut cx, LinkTarget.{ value: html_value(&mut cx, value.slice(start, end)),
             offset: base + start, raw_len: 0usize, bases: Option::None }); }
         if end == pos {
-            while pos < value.len() && at(&cx, value, pos) != b',' { pos = pos + 1usize; }
+            while pos < value.len() && at(&mut cx, value, pos) != b',' { pos = pos + 1usize; }
             if pos < value.len() { pos = pos + 1usize; }
         }
     }
 }
 
 forall 'k.
-fn css_value(&cx: Domain!['k], source: Str['k]) -> Str['k] {
-    var out = Buffer!::new();
-    var pos = 0usize;
+fn css_value(&mut cx: Domain!['k], source: Str['k]) -> Str['k] {
+    let mut out = Buffer!::new();
+    let mut pos = 0usize;
     while pos < source.len() {
-        let c = at(&cx, source, pos);
+        let c = at(&mut cx, source, pos);
         if c == b'\\' && pos + 1usize < source.len() {
             pos = pos + 1usize;
-            let first = hex(at(&cx, source, pos));
+            let first = hex(at(&mut cx, source, pos));
             if first != 255u8 {
-                var code = 0usize;
-                var digits = 0usize;
-                while pos < source.len() && digits < 6usize && hex(at(&cx, source, pos)) != 255u8 {
-                    code = code * 16usize + hex(at(&cx, source, pos)) as usize;
+                let mut code = 0usize;
+                let mut digits = 0usize;
+                while pos < source.len() && digits < 6usize && hex(at(&mut cx, source, pos)) != 255u8 {
+                    code = code * 16usize + hex(at(&mut cx, source, pos)) as usize;
                     pos = pos + 1usize;
                     digits = digits + 1usize;
                 }
-                if pos < source.len() && space(at(&cx, source, pos)) { pos = pos + 1usize; }
+                if pos < source.len() && space(at(&mut cx, source, pos)) { pos = pos + 1usize; }
                 if code == 0usize || code > 1114111usize || (code >= 55296usize && code <= 57343usize) {
                     code = 65533usize;
                 }
                 out = utf8(out, code);
-            } else if at(&cx, source, pos) == b'\n' { pos = pos + 1usize; }
-            else { out = out.write_byte(at(&cx, source, pos)); pos = pos + 1usize; }
+            } else if at(&mut cx, source, pos) == b'\n' { pos = pos + 1usize; }
+            else { out = out.write_byte(at(&mut cx, source, pos)); pos = pos + 1usize; }
         } else { out = out.write_byte(c); pos = pos + 1usize; }
     }
-    out.save(&cx)
+    out.save(&mut cx)
 }
 
 forall 'k.
-fn push_css_target(&cx: Domain!['k], raw: Str['k], offset: usize, entities: bool,
+fn push_css_target(&mut cx: Domain!['k], raw: Str['k], offset: usize, entities: bool,
     targets: ArenaVec[LinkTarget['k], 'k]) -> () {
-    let decoded = if entities { html_value(&cx, raw) } else { raw };
-    let decoded = css_value(&cx, decoded);
+    let decoded = if entities { html_value(&mut cx, raw) } else { raw };
+    let decoded = css_value(&mut cx, decoded);
     let value = if decoded.len() >= 2usize &&
-        ((at(&cx, decoded, 0usize) == b'"' && at(&cx, decoded, decoded.len() - 1usize) == b'"') ||
-         (at(&cx, decoded, 0usize) == b'\'' && at(&cx, decoded, decoded.len() - 1usize) == b'\'')) {
+        ((at(&mut cx, decoded, 0usize) == b'"' && at(&mut cx, decoded, decoded.len() - 1usize) == b'"') ||
+         (at(&mut cx, decoded, 0usize) == b'\'' && at(&mut cx, decoded, decoded.len() - 1usize) == b'\'')) {
         decoded.slice(1usize, decoded.len() - 1usize)
     } else { decoded };
-    targets.push(&cx, LinkTarget.{ value, offset, raw_len: raw.len(), bases: Option::None });
+    targets.push(&mut cx, LinkTarget.{ value, offset, raw_len: raw.len(), bases: Option::None });
 }
 
 forall 'k.
-fn skip_css_space_comments(&cx: Domain!['k], css: Str['k], start: usize) -> usize {
-    var pos = start;
-    var more = true;
+fn skip_css_space_comments(&mut cx: Domain!['k], css: Str['k], start: usize) -> usize {
+    let mut pos = start;
+    let mut more = true;
     while more {
-        while pos < css.len() && space(at(&cx, css, pos)) { pos = pos + 1usize; }
-        if at(&cx, css, pos) == b'/' && at(&cx, css, pos + 1usize) == b'*' {
+        while pos < css.len() && space(at(&mut cx, css, pos)) { pos = pos + 1usize; }
+        if at(&mut cx, css, pos) == b'/' && at(&mut cx, css, pos + 1usize) == b'*' {
             pos = pos + 2usize;
-            while pos < css.len() && !(at(&cx, css, pos) == b'*' && at(&cx, css, pos + 1usize) == b'/') {
+            while pos < css.len() && !(at(&mut cx, css, pos) == b'*' && at(&mut cx, css, pos + 1usize) == b'/') {
                 pos = pos + 1usize;
             }
             if pos < css.len() { pos = pos + 2usize; }
@@ -186,72 +186,72 @@ fn skip_css_space_comments(&cx: Domain!['k], css: Str['k], start: usize) -> usiz
 }
 
 forall 'k.
-fn scan_css(&cx: Domain!['k], css: Str['k], base: usize, entities: bool,
+fn scan_css(&mut cx: Domain!['k], css: Str['k], base: usize, entities: bool,
     targets: ArenaVec[LinkTarget['k], 'k]) -> () {
-    var pos = 0usize;
-    var depth = 0usize;
+    let mut pos = 0usize;
+    let mut depth = 0usize;
     while pos < css.len() {
-        let c = at(&cx, css, pos);
+        let c = at(&mut cx, css, pos);
         if c == b'{' { depth = depth + 1usize; pos = pos + 1usize; }
         else if c == b'}' { if depth > 0usize { depth = depth - 1usize; } pos = pos + 1usize; }
-        else if c == b'/' && at(&cx, css, pos + 1usize) == b'*' {
+        else if c == b'/' && at(&mut cx, css, pos + 1usize) == b'*' {
             pos = pos + 2usize;
-            while pos < css.len() && !(at(&cx, css, pos) == b'*' && at(&cx, css, pos + 1usize) == b'/') {
+            while pos < css.len() && !(at(&mut cx, css, pos) == b'*' && at(&mut cx, css, pos + 1usize) == b'/') {
                 pos = pos + 1usize;
             }
             if pos < css.len() { pos = pos + 2usize; }
-        } else if !entities && depth == 0usize && c == b'@' && starts_ci(&cx, css, pos, "@import")
-            && !name_byte(at(&cx, css, pos + 7usize)) {
-            pos = skip_css_space_comments(&cx, css, pos + 7usize);
-            let quote = at(&cx, css, pos);
+        } else if !entities && depth == 0usize && c == b'@' && starts_ci(&mut cx, css, pos, "@import")
+            && !name_byte(at(&mut cx, css, pos + 7usize)) {
+            pos = skip_css_space_comments(&mut cx, css, pos + 7usize);
+            let quote = at(&mut cx, css, pos);
             if quote == b'"' || quote == b'\'' {
                 pos = pos + 1usize;
                 let start = pos;
-                while pos < css.len() && at(&cx, css, pos) != quote {
-                    if at(&cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
+                while pos < css.len() && at(&mut cx, css, pos) != quote {
+                    if at(&mut cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
                     pos = pos + 1usize;
                 }
                 if pos < css.len() {
-                    push_css_target(&cx, css.slice(start, pos), base + start, entities, targets);
+                    push_css_target(&mut cx, css.slice(start, pos), base + start, entities, targets);
                     pos = pos + 1usize;
                 }
             }
         } else if c == b'"' || c == b'\'' {
             let quote = c;
             pos = pos + 1usize;
-            while pos < css.len() && at(&cx, css, pos) != quote {
-                if at(&cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
+            while pos < css.len() && at(&mut cx, css, pos) != quote {
+                if at(&mut cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
                 pos = pos + 1usize;
             }
             if pos < css.len() { pos = pos + 1usize; }
-        } else if (pos == 0usize || !name_byte(at(&cx, css, pos - 1usize))) &&
-            starts_ci(&cx, css, pos, "url(") {
+        } else if (pos == 0usize || !name_byte(at(&mut cx, css, pos - 1usize))) &&
+            starts_ci(&mut cx, css, pos, "url(") {
             pos = pos + 4usize;
-            while space(at(&cx, css, pos)) { pos = pos + 1usize; }
-            let quote = at(&cx, css, pos);
+            while space(at(&mut cx, css, pos)) { pos = pos + 1usize; }
+            let quote = at(&mut cx, css, pos);
             if quote == b'"' || quote == b'\'' {
                 pos = pos + 1usize;
                 let start = pos;
-                while pos < css.len() && at(&cx, css, pos) != quote {
-                    if at(&cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
+                while pos < css.len() && at(&mut cx, css, pos) != quote {
+                    if at(&mut cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
                     pos = pos + 1usize;
                 }
                 let end = pos;
                 if pos < css.len() { pos = pos + 1usize; }
-                while space(at(&cx, css, pos)) { pos = pos + 1usize; }
-                if at(&cx, css, pos) == b')' {
-                    push_css_target(&cx, css.slice(start, end), base + start, entities, targets);
+                while space(at(&mut cx, css, pos)) { pos = pos + 1usize; }
+                if at(&mut cx, css, pos) == b')' {
+                    push_css_target(&mut cx, css.slice(start, end), base + start, entities, targets);
                     pos = pos + 1usize;
                 }
             } else {
                 let start = pos;
-                while pos < css.len() && at(&cx, css, pos) != b')' {
-                    if at(&cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
+                while pos < css.len() && at(&mut cx, css, pos) != b')' {
+                    if at(&mut cx, css, pos) == b'\\' && pos + 1usize < css.len() { pos = pos + 1usize; }
                     pos = pos + 1usize;
                 }
                 if pos < css.len() {
                     let value = css.slice(start, pos).trim(&cx);
-                    if !value.is_empty() { push_css_target(&cx, value, base + start, entities, targets); }
+                    if !value.is_empty() { push_css_target(&mut cx, value, base + start, entities, targets); }
                     pos = pos + 1usize;
                 }
             }
@@ -260,147 +260,147 @@ fn scan_css(&cx: Domain!['k], css: Str['k], base: usize, entities: bool,
 }
 
 forall 'k.
-fn scan_stylesheet(&cx: Domain!['k], sheet: Stylesheet['k]) -> Parsed['k] {
-    let targets = ArenaVec::new(&cx);
-    scan_css(&cx, sheet.css, 0usize, false, targets);
+fn scan_stylesheet(&mut cx: Domain!['k], sheet: Stylesheet['k]) -> Parsed['k] {
+    let targets = ArenaVec::new(&mut cx);
+    scan_css(&mut cx, sheet.css, 0usize, false, targets);
     Parsed.{ source: sheet.source, output: sheet.output, url: sheet.url,
         text: sheet.css, generated: false, xml: false,
-        ids: ArenaMap::new(&cx), duplicate_ids: ArenaVec::new(&cx), targets,
-        markdown_body: Option::None, body_line: 1usize, source_offsets: ArenaMap::new(&cx) }
+        ids: ArenaMap::new(&mut cx), duplicate_ids: ArenaVec::new(&mut cx), targets,
+        markdown_body: Option::None, body_line: 1usize, source_offsets: ArenaMap::new(&mut cx) }
 }
 
 forall 'k.
-fn scan_xml(&cx: Domain!['k], document: XmlDocument['k]) -> Parsed['k] {
+fn scan_xml(&mut cx: Domain!['k], document: XmlDocument['k]) -> Parsed['k] {
     Parsed.{ source: document.source, output: document.output, url: document.url,
         text: document.xml, generated: true, xml: true,
-        ids: ArenaMap::new(&cx), duplicate_ids: ArenaVec::new(&cx), targets: document.targets,
-        markdown_body: Option::None, body_line: 1usize, source_offsets: ArenaMap::new(&cx) }
+        ids: ArenaMap::new(&mut cx), duplicate_ids: ArenaVec::new(&mut cx), targets: document.targets,
+        markdown_body: Option::None, body_line: 1usize, source_offsets: ArenaMap::new(&mut cx) }
 }
 
 forall 'k.
-fn scan(&cx: Domain!['k], document: Document['k]) -> Parsed['k] {
-    let ids = ArenaMap::new(&cx);
-    let duplicate_ids = ArenaVec::new(&cx);
-    let targets = ArenaVec::new(&cx);
-    let source_offsets = ArenaMap::new(&cx);
-    var base_href = Option::None;
+fn scan(&mut cx: Domain!['k], document: Document['k]) -> Parsed['k] {
+    let ids = ArenaMap::new(&mut cx);
+    let duplicate_ids = ArenaVec::new(&mut cx);
+    let targets = ArenaVec::new(&mut cx);
+    let source_offsets = ArenaMap::new(&mut cx);
+    let mut base_href = Option::None;
     let html = document.html;
-    var pos = 0usize;
-    var raw = 0usize;
-    var raw_start = 0usize;
+    let mut pos = 0usize;
+    let mut raw = 0usize;
+    let mut raw_start = 0usize;
     while pos < html.len() {
         if raw != 0usize {
-            if at(&cx, html, pos) == b'<' && at(&cx, html, pos + 1usize) == b'/' &&
-                ((raw == 1usize && starts_ci(&cx, html, pos + 2usize, "script") &&
-                    !name_byte(at(&cx, html, pos + 8usize))) ||
-                 (raw == 2usize && starts_ci(&cx, html, pos + 2usize, "style") &&
-                    !name_byte(at(&cx, html, pos + 7usize)))) {
-                if raw == 2usize { scan_css(&cx, html.slice(raw_start, pos), raw_start, false, targets); }
+            if at(&mut cx, html, pos) == b'<' && at(&mut cx, html, pos + 1usize) == b'/' &&
+                ((raw == 1usize && starts_ci(&mut cx, html, pos + 2usize, "script") &&
+                    !name_byte(at(&mut cx, html, pos + 8usize))) ||
+                 (raw == 2usize && starts_ci(&mut cx, html, pos + 2usize, "style") &&
+                    !name_byte(at(&mut cx, html, pos + 7usize)))) {
+                if raw == 2usize { scan_css(&mut cx, html.slice(raw_start, pos), raw_start, false, targets); }
                 raw = 0usize;
             } else { pos = pos + 1usize; }
-        } else if at(&cx, html, pos) != b'<' {
+        } else if at(&mut cx, html, pos) != b'<' {
             pos = pos + 1usize;
-        } else if starts_ci(&cx, html, pos, "<!--") {
-            match html.find(&cx, lit(&cx, "-->"), pos + 4usize) {
+        } else if starts_ci(&mut cx, html, pos, "<!--") {
+            match html.find(&cx, lit(&mut cx, "-->"), pos + 4usize) {
                 Some(end) => { pos = end + 3usize; },
                 None => { pos = html.len(); },
             }
-        } else if at(&cx, html, pos + 1usize) == b'/' ||
-            at(&cx, html, pos + 1usize) == b'!' || at(&cx, html, pos + 1usize) == b'?' {
+        } else if at(&mut cx, html, pos + 1usize) == b'/' ||
+            at(&mut cx, html, pos + 1usize) == b'!' || at(&mut cx, html, pos + 1usize) == b'?' {
             match html.find_byte(&cx, b'>', pos + 1usize) {
                 Some(end) => { pos = end + 1usize; },
                 None => { pos = html.len(); },
             }
         } else {
             let tag_start = pos;
-            let source_offset = document.source_tags.get(&cx, tag_start);
-            var name_end = pos + 1usize;
-            while name_byte(at(&cx, html, name_end)) { name_end = name_end + 1usize; }
+            let source_offset = document.source_tags.get(&mut cx, tag_start);
+            let mut name_end = pos + 1usize;
+            while name_byte(at(&mut cx, html, name_end)) { name_end = name_end + 1usize; }
             if name_end == pos + 1usize { pos = pos + 1usize; }
             else {
                 let tag = html.slice(pos + 1usize, name_end);
                 pos = name_end;
-                var closed = false;
-                var self_closing = false;
+                let mut closed = false;
+                let mut self_closing = false;
                 while pos < html.len() && !closed {
-                    while space(at(&cx, html, pos)) { pos = pos + 1usize; }
-                    let c = at(&cx, html, pos);
+                    while space(at(&mut cx, html, pos)) { pos = pos + 1usize; }
+                    let c = at(&mut cx, html, pos);
                     if c == b'>' { pos = pos + 1usize; closed = true; }
-                    else if c == b'/' && at(&cx, html, pos + 1usize) == b'>' {
+                    else if c == b'/' && at(&mut cx, html, pos + 1usize) == b'>' {
                         pos = pos + 2usize; closed = true; self_closing = true;
                     } else if !name_byte(c) { pos = pos + 1usize; }
                     else {
                         let start = pos;
-                        while name_byte(at(&cx, html, pos)) { pos = pos + 1usize; }
+                        while name_byte(at(&mut cx, html, pos)) { pos = pos + 1usize; }
                         let name = html.slice(start, pos);
-                        while space(at(&cx, html, pos)) { pos = pos + 1usize; }
-                        if at(&cx, html, pos) == b'=' {
+                        while space(at(&mut cx, html, pos)) { pos = pos + 1usize; }
+                        if at(&mut cx, html, pos) == b'=' {
                             pos = pos + 1usize;
-                            while space(at(&cx, html, pos)) { pos = pos + 1usize; }
-                            let quote = at(&cx, html, pos);
-                            var value_start = pos;
-                            var value_end = pos;
+                            while space(at(&mut cx, html, pos)) { pos = pos + 1usize; }
+                            let quote = at(&mut cx, html, pos);
+                            let mut value_start = pos;
+                            let mut value_end = pos;
                             if quote == b'"' || quote == b'\'' {
                                 pos = pos + 1usize;
                                 value_start = pos;
-                                while pos < html.len() && at(&cx, html, pos) != quote { pos = pos + 1usize; }
+                                while pos < html.len() && at(&mut cx, html, pos) != quote { pos = pos + 1usize; }
                                 value_end = pos;
                                 if pos < html.len() { pos = pos + 1usize; }
                             } else {
-                                while pos < html.len() && !space(at(&cx, html, pos)) && at(&cx, html, pos) != b'>' {
+                                while pos < html.len() && !space(at(&mut cx, html, pos)) && at(&mut cx, html, pos) != b'>' {
                                     pos = pos + 1usize;
                                 }
                                 value_end = pos;
                             }
                             let raw_value = html.slice(value_start, value_end);
-                            let value = html_value(&cx, raw_value);
-                            if equal_ci(&cx, name, "id") {
+                            let value = html_value(&mut cx, raw_value);
+                            if equal_ci(&mut cx, name, "id") {
                                 match source_offset {
-                                    Some(original) => { source_offsets.insert(&cx, value_start, original); },
+                                    Some(original) => { source_offsets.insert(&mut cx, value_start, original); },
                                     None => (),
                                 }
-                                match ids.get(&cx, value) {
-                                    Some(first_offset) => duplicate_ids.push(&cx,
+                                match ids.get(&mut cx, value) {
+                                    Some(first_offset) => duplicate_ids.push(&mut cx,
                                         DuplicateId.{ value, offset: value_start, first_offset }),
-                                    None => { ids.insert(&cx, value, value_start); },
+                                    None => { ids.insert(&mut cx, value, value_start); },
                                 }
                             }
-                            else if equal_ci(&cx, tag, "base") && equal_ci(&cx, name, "href") {
+                            else if equal_ci(&mut cx, tag, "base") && equal_ci(&mut cx, name, "href") {
                                 match base_href {
                                     Some(_) => (),
                                     None => { base_href = Option::Some.(value.trim(&cx)); },
                                 }
                             }
-                            else if equal_ci(&cx, name, "href") || equal_ci(&cx, name, "src")
-                                || (equal_ci(&cx, tag, "video") && equal_ci(&cx, name, "poster"))
-                                || (equal_ci(&cx, tag, "object") && equal_ci(&cx, name, "data")) {
-                                targets.push(&cx, LinkTarget.{ value, offset: value_start, raw_len: 0usize,
+                            else if equal_ci(&mut cx, name, "href") || equal_ci(&mut cx, name, "src")
+                                || (equal_ci(&mut cx, tag, "video") && equal_ci(&mut cx, name, "poster"))
+                                || (equal_ci(&mut cx, tag, "object") && equal_ci(&mut cx, name, "data")) {
+                                targets.push(&mut cx, LinkTarget.{ value, offset: value_start, raw_len: 0usize,
                                     bases: Option::None });
                                 match source_offset {
-                                    Some(original) => { source_offsets.insert(&cx, value_start, original); },
+                                    Some(original) => { source_offsets.insert(&mut cx, value_start, original); },
                                     None => (),
                                 }
-                            } else if equal_ci(&cx, name, "srcset") { scan_srcset(&cx, raw_value, value_start, targets); }
-                            else if equal_ci(&cx, name, "style") { scan_css(&cx, raw_value, value_start, true, targets); }
+                            } else if equal_ci(&mut cx, name, "srcset") { scan_srcset(&mut cx, raw_value, value_start, targets); }
+                            else if equal_ci(&mut cx, name, "style") { scan_css(&mut cx, raw_value, value_start, true, targets); }
                         }
                     }
                 }
-                if !self_closing && equal_ci(&cx, tag, "script") { raw = 1usize; raw_start = pos; }
-                if !self_closing && equal_ci(&cx, tag, "style") { raw = 2usize; raw_start = pos; }
+                if !self_closing && equal_ci(&mut cx, tag, "script") { raw = 1usize; raw_start = pos; }
+                if !self_closing && equal_ci(&mut cx, tag, "style") { raw = 2usize; raw_start = pos; }
             }
         }
     }
-    if raw == 2usize { scan_css(&cx, html.slice(raw_start, html.len()), raw_start, false, targets); }
+    if raw == 2usize { scan_css(&mut cx, html.slice(raw_start, html.len()), raw_start, false, targets); }
     let targets = match base_href {
         None => targets,
         Some(base) => {
-            let bases = ArenaVec::new(&cx);
-            bases.push(&cx, base);
-            let scoped = ArenaVec::new(&cx);
-            var i = 0usize;
+            let bases = ArenaVec::new(&mut cx);
+            bases.push(&mut cx, base);
+            let scoped = ArenaVec::new(&mut cx);
+            let mut i = 0usize;
             while i < targets.len(&cx) {
                 let target = targets.at(&cx, i);
-                scoped.push(&cx, LinkTarget.{ value: target.value, offset: target.offset,
+                scoped.push(&mut cx, LinkTarget.{ value: target.value, offset: target.offset,
                     raw_len: target.raw_len, bases: Option::Some.(bases) });
                 i = i + 1usize;
             }
@@ -437,29 +437,29 @@ fn utf8(out: Buffer!, code: usize) -> Buffer! {
 }
 
 forall 'k.
-fn html_value(&cx: Domain!['k], source: Str['k]) -> Str['k] {
-    var out = Buffer!::new();
-    var i = 0usize;
+fn html_value(&mut cx: Domain!['k], source: Str['k]) -> Str['k] {
+    let mut out = Buffer!::new();
+    let mut i = 0usize;
     while i < source.len() {
-        if at(&cx, source, i) == b'&' {
+        if at(&mut cx, source, i) == b'&' {
             match source.find_byte(&cx, b';', i + 1usize) {
                 Some(end) => {
                     if end - i <= 12usize {
                         let name = source.slice(i + 1usize, end);
-                        var code = 0usize;
-                        var valid = true;
+                        let mut code = 0usize;
+                        let mut valid = true;
                         if name.is(&cx, "amp") { code = 38usize; }
                         else if name.is(&cx, "lt") { code = 60usize; }
                         else if name.is(&cx, "gt") { code = 62usize; }
                         else if name.is(&cx, "quot") { code = 34usize; }
                         else if name.is(&cx, "apos") || name.is(&cx, "#39") { code = 39usize; }
-                        else if at(&cx, name, 0usize) == b'#' {
-                            let hexadecimal = at(&cx, name, 1usize) == b'x' || at(&cx, name, 1usize) == b'X';
+                        else if at(&mut cx, name, 0usize) == b'#' {
+                            let hexadecimal = at(&mut cx, name, 1usize) == b'x' || at(&mut cx, name, 1usize) == b'X';
                             let base = if hexadecimal { 16usize } else { 10usize };
-                            var j = if hexadecimal { 2usize } else { 1usize };
+                            let mut j = if hexadecimal { 2usize } else { 1usize };
                             if j == name.len() { valid = false; }
                             while j < name.len() && valid {
-                                let c = at(&cx, name, j);
+                                let c = at(&mut cx, name, j);
                                 let digit = if hexadecimal { hex(c) }
                                     else if c >= b'0' && c <= b'9' { c - b'0' }
                                     else { 255u8 };
@@ -479,32 +479,32 @@ fn html_value(&cx: Domain!['k], source: Str['k]) -> Str['k] {
                 },
                 None => { out = out.write_byte(b'&'); i = i + 1usize; },
             }
-        } else { out = out.write_byte(at(&cx, source, i)); i = i + 1usize; }
+        } else { out = out.write_byte(at(&mut cx, source, i)); i = i + 1usize; }
     }
-    out.save(&cx)
+    out.save(&mut cx)
 }
 
 forall 'k.
-fn decoded(&cx: Domain!['k], source: Str['k]) -> Str['k] {
-    var out = Buffer!::new();
-    var i = 0usize;
+fn decoded(&mut cx: Domain!['k], source: Str['k]) -> Str['k] {
+    let mut out = Buffer!::new();
+    let mut i = 0usize;
     while i < source.len() {
-        if at(&cx, source, i) == b'%' && i + 2usize < source.len() &&
-            hex(at(&cx, source, i + 1usize)) != 255u8 && hex(at(&cx, source, i + 2usize)) != 255u8 {
-            out = out.write_byte(hex(at(&cx, source, i + 1usize)) * 16u8 + hex(at(&cx, source, i + 2usize)));
+        if at(&mut cx, source, i) == b'%' && i + 2usize < source.len() &&
+            hex(at(&mut cx, source, i + 1usize)) != 255u8 && hex(at(&mut cx, source, i + 2usize)) != 255u8 {
+            out = out.write_byte(hex(at(&mut cx, source, i + 1usize)) * 16u8 + hex(at(&mut cx, source, i + 2usize)));
             i = i + 3usize;
-        } else { out = out.write_byte(at(&cx, source, i)); i = i + 1usize; }
+        } else { out = out.write_byte(at(&mut cx, source, i)); i = i + 1usize; }
     }
-    out.save(&cx)
+    out.save(&mut cx)
 }
 
 forall 'k.
-fn external(&cx: Domain!['k], target: Str['k]) -> bool {
+fn external(&mut cx: Domain!['k], target: Str['k]) -> bool {
     if target.is_empty() { return false; }
-    if at(&cx, target, 0usize) == b'/' && at(&cx, target, 1usize) == b'/' { return true; }
-    var i = 0usize;
+    if at(&mut cx, target, 0usize) == b'/' && at(&mut cx, target, 1usize) == b'/' { return true; }
+    let mut i = 0usize;
     while i < target.len() {
-        let c = at(&cx, target, i);
+        let c = at(&mut cx, target, i);
         if c == b':' { return i > 0usize; }
         if c == b'/' || c == b'?' || c == b'#' { return false; }
         i = i + 1usize;
@@ -513,56 +513,56 @@ fn external(&cx: Domain!['k], target: Str['k]) -> bool {
 }
 
 forall 'k.
-fn site_target(&cx: Domain!['k], target: Str['k], origin: Str['k]) -> Str['k] {
+fn site_target(&mut cx: Domain!['k], target: Str['k], origin: Str['k]) -> Str['k] {
     if origin.is_empty() || target.len() < origin.len() { return target; }
-    var i = 0usize;
+    let mut i = 0usize;
     while i < origin.len() {
-        if lower(at(&cx, target, i)) != lower(at(&cx, origin, i)) { return target; }
+        if lower(at(&mut cx, target, i)) != lower(at(&mut cx, origin, i)) { return target; }
         i = i + 1usize;
     }
-    let next = at(&cx, target, i);
+    let next = at(&mut cx, target, i);
     if i < target.len() && next != b'/' && next != b'?' && next != b'#' { return target; }
     if next == b'/' { return target.slice(i, target.len()); }
-    Buffer!::new().write_static("/").write(&cx, target.slice(i, target.len())).save(&cx)
+    Buffer!::new().write_static("/").write(&cx, target.slice(i, target.len())).save(&mut cx)
 }
 
 forall 'k.
-fn uri_path(&cx: Domain!['k], path: Str['k]) -> Str['k] {
-    let parts = ArenaVec::new(&cx);
-    var start = 0usize;
-    var i = 0usize;
+fn uri_path(&mut cx: Domain!['k], path: Str['k]) -> Str['k] {
+    let parts = ArenaVec::new(&mut cx);
+    let mut start = 0usize;
+    let mut i = 0usize;
     while i <= path.len() {
-        if i == path.len() || at(&cx, path, i) == b'/' {
+        if i == path.len() || at(&mut cx, path, i) == b'/' {
             let part = path.slice(start, i);
-            if part.is(&cx, "..") { let _ = parts.pop(&cx); }
-            else if !part.is_empty() && !part.is(&cx, ".") { parts.push(&cx, part); }
+            if part.is(&cx, "..") { let _ = parts.pop(&mut cx); }
+            else if !part.is_empty() && !part.is(&cx, ".") { parts.push(&mut cx, part); }
             start = i + 1usize;
         }
         i = i + 1usize;
     }
-    var out = Buffer!::new().write_static("/");
+    let mut out = Buffer!::new().write_static("/");
     i = 0usize;
     while i < parts.len(&cx) {
         if i > 0usize { out = out.write_byte(b'/'); }
         out = out.write(&cx, parts.at(&cx, i));
         i = i + 1usize;
     }
-    if i > 0usize && (path.ends_with(&cx, lit(&cx, "/"))
-        || path.ends_with(&cx, lit(&cx, "/.")) || path.ends_with(&cx, lit(&cx, "/.."))) {
+    if i > 0usize && (path.ends_with(&cx, lit(&mut cx, "/"))
+        || path.ends_with(&cx, lit(&mut cx, "/.")) || path.ends_with(&cx, lit(&mut cx, "/.."))) {
         out = out.write_byte(b'/');
     }
-    out.save(&cx)
+    out.save(&mut cx)
 }
 
 forall 'k.
-fn normalized_uri(&cx: Domain!['k], uri: Str['k]) -> Str['k] {
-    var authority_end = 0usize;
-    if starts_ci(&cx, uri, 0usize, "https://") { authority_end = 8usize; }
-    else if starts_ci(&cx, uri, 0usize, "http://") { authority_end = 7usize; }
-    else if external(&cx, uri) { return uri; }
+fn normalized_uri(&mut cx: Domain!['k], uri: Str['k]) -> Str['k] {
+    let mut authority_end = 0usize;
+    if starts_ci(&mut cx, uri, 0usize, "https://") { authority_end = 8usize; }
+    else if starts_ci(&mut cx, uri, 0usize, "http://") { authority_end = 7usize; }
+    else if external(&mut cx, uri) { return uri; }
     if authority_end > 0usize {
-        while authority_end < uri.len() && at(&cx, uri, authority_end) != b'/'
-            && at(&cx, uri, authority_end) != b'?' && at(&cx, uri, authority_end) != b'#' {
+        while authority_end < uri.len() && at(&mut cx, uri, authority_end) != b'/'
+            && at(&mut cx, uri, authority_end) != b'?' && at(&mut cx, uri, authority_end) != b'#' {
             authority_end = authority_end + 1usize;
         }
     }
@@ -574,33 +574,33 @@ fn normalized_uri(&cx: Domain!['k], uri: Str['k]) -> Str['k] {
         Some(at_pos) => if at_pos < hash { at_pos } else { hash },
         None => hash,
     };
-    let path = uri_path(&cx, uri.slice(authority_end, query));
+    let path = uri_path(&mut cx, uri.slice(authority_end, query));
     Buffer!::new().write(&cx, uri.slice(0usize, authority_end)).write(&cx, path)
-        .write(&cx, uri.slice(query, uri.len())).save(&cx)
+        .write(&cx, uri.slice(query, uri.len())).save(&mut cx)
 }
 
 forall 'k.
-fn resolve_reference(&cx: Domain!['k], base: Str['k], reference: Str['k]) -> Str['k] {
-    if external(&cx, reference) {
-        if at(&cx, reference, 0usize) == b'/' && at(&cx, reference, 1usize) == b'/' {
-            let scheme = if starts_ci(&cx, base, 0usize, "https://") { base.slice(0usize, 6usize) }
-                else if starts_ci(&cx, base, 0usize, "http://") { base.slice(0usize, 5usize) }
+fn resolve_reference(&mut cx: Domain!['k], base: Str['k], reference: Str['k]) -> Str['k] {
+    if external(&mut cx, reference) {
+        if at(&mut cx, reference, 0usize) == b'/' && at(&mut cx, reference, 1usize) == b'/' {
+            let scheme = if starts_ci(&mut cx, base, 0usize, "https://") { base.slice(0usize, 6usize) }
+                else if starts_ci(&mut cx, base, 0usize, "http://") { base.slice(0usize, 5usize) }
                 else { return reference; };
-            return normalized_uri(&cx, Buffer!::new().write(&cx, scheme)
-                .write(&cx, reference).save(&cx));
+            return normalized_uri(&mut cx, Buffer!::new().write(&cx, scheme)
+                .write(&cx, reference).save(&mut cx));
         }
-        return normalized_uri(&cx, reference);
+        return normalized_uri(&mut cx, reference);
     }
-    let base = normalized_uri(&cx, base);
-    var authority_end = 0usize;
-    if starts_ci(&cx, base, 0usize, "https://") { authority_end = 8usize; }
-    else if starts_ci(&cx, base, 0usize, "http://") { authority_end = 7usize; }
+    let base = normalized_uri(&mut cx, base);
+    let mut authority_end = 0usize;
+    if starts_ci(&mut cx, base, 0usize, "https://") { authority_end = 8usize; }
+    else if starts_ci(&mut cx, base, 0usize, "http://") { authority_end = 7usize; }
     if authority_end > 0usize {
-        while authority_end < base.len() && at(&cx, base, authority_end) != b'/'
-            && at(&cx, base, authority_end) != b'?' && at(&cx, base, authority_end) != b'#' {
+        while authority_end < base.len() && at(&mut cx, base, authority_end) != b'/'
+            && at(&mut cx, base, authority_end) != b'?' && at(&mut cx, base, authority_end) != b'#' {
             authority_end = authority_end + 1usize;
         }
-    } else if external(&cx, base) { return base; }
+    } else if external(&mut cx, base) { return base; }
     let hash = match base.find_byte(&cx, b'#', authority_end) {
         Some(at_pos) => at_pos,
         None => base.len(),
@@ -610,88 +610,88 @@ fn resolve_reference(&cx: Domain!['k], base: Str['k], reference: Str['k]) -> Str
         None => hash,
     };
     let end = query;
-    let path = if end == authority_end { lit(&cx, "/") } else { base.slice(authority_end, end) };
+    let path = if end == authority_end { lit(&mut cx, "/") } else { base.slice(authority_end, end) };
     let authority = base.slice(0usize, authority_end);
     if reference.is_empty() {
-        return normalized_uri(&cx, Buffer!::new().write(&cx, authority).write(&cx, path).save(&cx));
+        return normalized_uri(&mut cx, Buffer!::new().write(&cx, authority).write(&cx, path).save(&mut cx));
     }
-    if at(&cx, reference, 0usize) == b'/' {
-        return normalized_uri(&cx, Buffer!::new().write(&cx, authority).write(&cx, reference).save(&cx));
+    if at(&mut cx, reference, 0usize) == b'/' {
+        return normalized_uri(&mut cx, Buffer!::new().write(&cx, authority).write(&cx, reference).save(&mut cx));
     }
-    if at(&cx, reference, 0usize) == b'?' {
-        return normalized_uri(&cx, Buffer!::new().write(&cx, authority).write(&cx, path)
-            .write(&cx, reference).save(&cx));
+    if at(&mut cx, reference, 0usize) == b'?' {
+        return normalized_uri(&mut cx, Buffer!::new().write(&cx, authority).write(&cx, path)
+            .write(&cx, reference).save(&mut cx));
     }
-    if at(&cx, reference, 0usize) == b'#' {
+    if at(&mut cx, reference, 0usize) == b'#' {
         let without_fragment = base.slice(0usize, hash);
-        return normalized_uri(&cx, Buffer!::new().write(&cx, without_fragment)
-            .write(&cx, reference).save(&cx));
+        return normalized_uri(&mut cx, Buffer!::new().write(&cx, without_fragment)
+            .write(&cx, reference).save(&mut cx));
     }
-    normalized_uri(&cx, Buffer!::new().write(&cx, authority).write(&cx, parent(&cx, path))
-        .write(&cx, reference).save(&cx))
+    normalized_uri(&mut cx, Buffer!::new().write(&cx, authority).write(&cx, parent(&mut cx, path))
+        .write(&cx, reference).save(&mut cx))
 }
 
 forall 'k.
-fn scoped_target(&cx: Domain!['k], page_url: Str['k], base_path: Str['k], origin: Str['k],
+fn scoped_target(&mut cx: Domain!['k], page_url: Str['k], base_path: Str['k], origin: Str['k],
     bases: ArenaVec[Str['k], 'k], target: Str['k]) -> Str['k] {
-    let public_url = prefix(&cx, base_path, page_url);
-    var base = if origin.is_empty() { public_url }
-        else { Buffer!::new().write(&cx, origin).write(&cx, public_url).save(&cx) };
-    var i = 0usize;
+    let public_url = prefix(&mut cx, base_path, page_url);
+    let mut base = if origin.is_empty() { public_url }
+        else { Buffer!::new().write(&cx, origin).write(&cx, public_url).save(&mut cx) };
+    let mut i = 0usize;
     while i < bases.len(&cx) {
-        base = resolve_reference(&cx, base, bases.at(&cx, i));
+        base = resolve_reference(&mut cx, base, bases.at(&cx, i));
         i = i + 1usize;
     }
-    resolve_reference(&cx, base, target)
+    resolve_reference(&mut cx, base, target)
 }
 
 forall 'k.
-fn parent(&cx: Domain!['k], path: Str['k]) -> Str['k] {
-    var i = path.len();
+fn parent(&mut cx: Domain!['k], path: Str['k]) -> Str['k] {
+    let mut i = path.len();
     while i > 0usize {
         i = i - 1usize;
-        if at(&cx, path, i) == b'/' { return path.slice(0usize, i + 1usize); }
+        if at(&mut cx, path, i) == b'/' { return path.slice(0usize, i + 1usize); }
     }
-    lit(&cx, "/")
+    lit(&mut cx, "/")
 }
 
 forall 'k.
-fn normalized(&cx: Domain!['k], path: Str['k]) -> Option[Str['k]] {
-    let parts: ArenaVec[Str['k], 'k] = ArenaVec::new(&cx);
-    var start = 0usize;
-    var i = 0usize;
+fn normalized(&mut cx: Domain!['k], path: Str['k]) -> Option[Str['k]] {
+    let parts: ArenaVec[Str['k], 'k] = ArenaVec::new(&mut cx);
+    let mut start = 0usize;
+    let mut i = 0usize;
     while i <= path.len() {
-        if i == path.len() || at(&cx, path, i) == b'/' {
+        if i == path.len() || at(&mut cx, path, i) == b'/' {
             let part = path.slice(start, i);
             if part.is(&cx, "..") {
-                match parts.pop(&cx) {
+                match parts.pop(&mut cx) {
                     Some(_) => (),
                     None => return Option::None,
                 }
-            } else if !part.is_empty() && !part.is(&cx, ".") { parts.push(&cx, part); }
+            } else if !part.is_empty() && !part.is(&cx, ".") { parts.push(&mut cx, part); }
             start = i + 1usize;
         }
         i = i + 1usize;
     }
-    var out = Buffer!::new().write_static("/");
-    var j = 0usize;
+    let mut out = Buffer!::new().write_static("/");
+    let mut j = 0usize;
     while j < parts.len(&cx) {
         if j > 0usize { out = out.write_static("/"); }
         out = out.write(&cx, parts.at(&cx, j));
         j = j + 1usize;
     }
-    if j > 0usize && path.ends_with(&cx, lit(&cx, "/")) { out = out.write_static("/"); }
-    Option::Some.(out.save(&cx))
+    if j > 0usize && path.ends_with(&cx, lit(&mut cx, "/")) { out = out.write_static("/"); }
+    Option::Some.(out.save(&mut cx))
 }
 
 fn hex_digit(value: u8) -> u8 { if value < 10u8 { b'0' + value } else { b'A' + value - 10u8 } }
 
 forall 'k.
-fn css_asset_path(&cx: Domain!['k], path: Str['k]) -> Buffer! {
-    var out = Buffer!::new();
-    var i = 0usize;
+fn css_asset_path(&mut cx: Domain!['k], path: Str['k]) -> Buffer! {
+    let mut out = Buffer!::new();
+    let mut i = 0usize;
     while i < path.len() {
-        let c = at(&cx, path, i);
+        let c = at(&mut cx, path, i);
         let plain = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
             || (c >= b'0' && c <= b'9') || c == b'/' || c == b'-'
             || c == b'_' || c == b'.' || c == b'~';
@@ -703,53 +703,53 @@ fn css_asset_path(&cx: Domain!['k], path: Str['k]) -> Buffer! {
 }
 
 forall 'k.
-fn css_key(&cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_path: Str['k])
+fn css_key(&mut cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_path: Str['k])
     -> Option[Str['k]] {
-    if external(&cx, value) { return Option::None; }
-    var end = value.len();
+    if external(&mut cx, value) { return Option::None; }
+    let mut end = value.len();
     match value.find_byte(&cx, b'?', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
     match value.find_byte(&cx, b'#', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
-    var path = value.slice(0usize, end);
+    let mut path = value.slice(0usize, end);
     if path.is_empty() { return Option::None; }
-    if at(&cx, path, 0usize) == b'/' {
+    if at(&mut cx, path, 0usize) == b'/' {
         if !base_path.is_empty() && path.starts_with(&cx, base_path)
-            && at(&cx, path, base_path.len()) == b'/' {
+            && at(&mut cx, path, base_path.len()) == b'/' {
             path = path.slice(base_path.len(), path.len());
         }
-    } else { path = Buffer!::new().write(&cx, parent(&cx, sheet_url)).write(&cx, path).save(&cx); }
-    normalized(&cx, decoded(&cx, path))
+    } else { path = Buffer!::new().write(&cx, parent(&mut cx, sheet_url)).write(&cx, path).save(&mut cx); }
+    normalized(&mut cx, decoded(&mut cx, path))
 }
 
 forall 'k.
-fn css_replacement(&cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_path: Str['k],
+fn css_replacement(&mut cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_path: Str['k],
     asset_urls: ArenaMap[Str['k], Str['k], 'k]) -> Option[Str['k]] {
-    let key = match css_key(&cx, value, sheet_url, base_path) {
+    let key = match css_key(&mut cx, value, sheet_url, base_path) {
         Some(found) => found,
         None => return Option::None,
     };
-    let hashed = match asset_urls.get(&cx, key) {
+    let hashed = match asset_urls.get(&mut cx, key) {
         Some(found) => found,
         None => return Option::None,
     };
-    var end = value.len();
+    let mut end = value.len();
     match value.find_byte(&cx, b'?', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
     match value.find_byte(&cx, b'#', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
-    Option::Some.(css_asset_path(&cx, prefix(&cx, base_path, hashed))
-        .write(&cx, value.slice(end, value.len())).save(&cx))
+    Option::Some.(css_asset_path(&mut cx, prefix(&mut cx, base_path, hashed))
+        .write(&cx, value.slice(end, value.len())).save(&mut cx))
 }
 
 forall 'k.
-fn css_dependencies(&cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: Str['k],
+fn css_dependencies(&mut cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: Str['k],
     asset_urls: ArenaMap[Str['k], Str['k], 'k]) -> ArenaVec[Str['k], 'k] {
-    let targets = ArenaVec::new(&cx);
-    scan_css(&cx, css, 0usize, false, targets);
-    let dependencies = ArenaVec::new(&cx);
-    var i = 0usize;
+    let targets = ArenaVec::new(&mut cx);
+    scan_css(&mut cx, css, 0usize, false, targets);
+    let dependencies = ArenaVec::new(&mut cx);
+    let mut i = 0usize;
     while i < targets.len(&cx) {
         let target = targets.at(&cx, i);
-        match css_key(&cx, target.value, sheet_url, base_path) {
-            Some(path) => if path.ends_with(&cx, lit(&cx, ".css"))
-                && asset_urls.contains(&cx, path) { dependencies.push(&cx, path); },
+        match css_key(&mut cx, target.value, sheet_url, base_path) {
+            Some(path) => if path.ends_with(&cx, lit(&mut cx, ".css"))
+                && asset_urls.contains(&mut cx, path) { dependencies.push(&mut cx, path); },
             None => (),
         }
         i = i + 1usize;
@@ -758,18 +758,18 @@ fn css_dependencies(&cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_pat
 }
 
 forall 'k.
-fn rewrite_css(&cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: Str['k],
+fn rewrite_css(&mut cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: Str['k],
     asset_urls: ArenaMap[Str['k], Str['k], 'k]) -> Str['k] {
-    let targets = ArenaVec::new(&cx);
-    scan_css(&cx, css, 0usize, false, targets);
-    var out = Buffer!::new();
-    var cursor = 0usize;
-    var i = 0usize;
+    let targets = ArenaVec::new(&mut cx);
+    scan_css(&mut cx, css, 0usize, false, targets);
+    let mut out = Buffer!::new();
+    let mut cursor = 0usize;
+    let mut i = 0usize;
     while i < targets.len(&cx) {
         let target = targets.at(&cx, i);
         i = i + 1usize;
         if target.offset >= cursor && target.raw_len > 0usize {
-            match css_replacement(&cx, target.value, sheet_url, base_path, asset_urls) {
+            match css_replacement(&mut cx, target.value, sheet_url, base_path, asset_urls) {
                 None => (),
                 Some(replacement) => {
                     out = out.write(&cx, css.slice(cursor, target.offset)).write(&cx, replacement);
@@ -778,24 +778,24 @@ fn rewrite_css(&cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: St
             }
         }
     }
-    out.write(&cx, css.slice(cursor, css.len())).save(&cx)
+    out.write(&cx, css.slice(cursor, css.len())).save(&mut cx)
 }
 
 forall 'k.
-fn output_path(&cx: Domain!['k], root: Str['k], path: Str['k]) -> Str['k] {
-    var out = Buffer!::new().write(&cx, root).write_static("/");
+fn output_path(&mut cx: Domain!['k], root: Str['k], path: Str['k]) -> Str['k] {
+    let mut out = Buffer!::new().write(&cx, root).write_static("/");
     if path.len() > 1usize { out = out.write(&cx, path.slice(1usize, path.len())); }
-    if path.ends_with(&cx, lit(&cx, "/")) { out = out.write_static("index.html"); }
-    out.save(&cx)
+    if path.ends_with(&cx, lit(&mut cx, "/")) { out = out.write_static("index.html"); }
+    out.save(&mut cx)
 }
 
 forall 'k.
-fn location(&cx: Domain!['k], source: Str['k], offset: usize) -> (usize, usize) {
-    var line = 1usize;
-    var column = 1usize;
-    var i = 0usize;
+fn location(&mut cx: Domain!['k], source: Str['k], offset: usize) -> (usize, usize) {
+    let mut line = 1usize;
+    let mut column = 1usize;
+    let mut i = 0usize;
     while i < offset {
-        let c = at(&cx, source, i);
+        let c = at(&mut cx, source, i);
         if c == b'\n' { line = line + 1usize; column = 1usize; }
         else if c < 128u8 || c >= 192u8 { column = column + 1usize; }
         i = i + 1usize;
@@ -804,11 +804,11 @@ fn location(&cx: Domain!['k], source: Str['k], offset: usize) -> (usize, usize) 
 }
 
 forall 'k.
-fn markdown_location(&cx: Domain!['k], page: Parsed['k], offset: usize) -> Option[(usize, usize)] {
-    match page.source_offsets.get(&cx, offset) {
+fn markdown_location(&mut cx: Domain!['k], page: Parsed['k], offset: usize) -> Option[(usize, usize)] {
+    match page.source_offsets.get(&mut cx, offset) {
         Some(original) => match page.markdown_body {
             Some(body) => {
-                let (line, column) = location(&cx, body, original);
+                let (line, column) = location(&mut cx, body, original);
                 Option::Some.((page.body_line + line - 1usize, column))
             },
             None => Option::None,
@@ -818,8 +818,8 @@ fn markdown_location(&cx: Domain!['k], page: Parsed['k], offset: usize) -> Optio
 }
 
 forall 'k.
-fn broken(&cx: Domain!['k], page: Parsed['k], target: LinkTarget['k]) -> Buffer! {
-    match markdown_location(&cx, page, target.offset) {
+fn broken(&mut cx: Domain!['k], page: Parsed['k], target: LinkTarget['k]) -> Buffer! {
+    match markdown_location(&mut cx, page, target.offset) {
         Some(position) => {
             let (line, column) = position;
             return Buffer!::new().write_static("krayon: ").write(&cx, page.source)
@@ -829,7 +829,7 @@ fn broken(&cx: Domain!['k], page: Parsed['k], target: LinkTarget['k]) -> Buffer!
         },
         None => (),
     }
-    let (line, column) = location(&cx, page.text, target.offset);
+    let (line, column) = location(&mut cx, page.text, target.offset);
     Buffer!::new().write_static("krayon: ").write(&cx, page.source)
         .write_static(": broken local link: ").write(&cx, target.value)
         .write_static(if page.xml { " (generated XML line " }
@@ -838,10 +838,10 @@ fn broken(&cx: Domain!['k], page: Parsed['k], target: LinkTarget['k]) -> Buffer!
 }
 
 forall 'k.
-fn duplicate_id(&cx: Domain!['k], page: Parsed['k], duplicate: DuplicateId['k]) -> Buffer! {
-    var out = Buffer!::new().write_static("krayon: ").write(&cx, page.source)
+fn duplicate_id(&mut cx: Domain!['k], page: Parsed['k], duplicate: DuplicateId['k]) -> Buffer! {
+    let mut out = Buffer!::new().write_static("krayon: ").write(&cx, page.source)
         .write_static(": duplicate HTML ID: ").write(&cx, duplicate.value);
-    let current_source = markdown_location(&cx, page, duplicate.offset);
+    let current_source = markdown_location(&mut cx, page, duplicate.offset);
     match current_source {
         Some(position) => {
             let (line, column) = position;
@@ -849,19 +849,19 @@ fn duplicate_id(&cx: Domain!['k], page: Parsed['k], duplicate: DuplicateId['k]) 
                 .write_static(", column ").put(column);
         },
         None => {
-            let (line, column) = location(&cx, page.text, duplicate.offset);
+            let (line, column) = location(&mut cx, page.text, duplicate.offset);
             out = out.write_static(" (generated HTML ").write(&cx, page.url)
                 .write_static(" line ").put(line).write_static(", column ").put(column);
         },
     }
-    match markdown_location(&cx, page, duplicate.first_offset) {
+    match markdown_location(&mut cx, page, duplicate.first_offset) {
         Some(position) => {
             let (line, column) = position;
             out.write_static("; first at source line ").put(line)
                 .write_static(", column ").put(column).write_static(")\n")
         },
         None => {
-            let (line, column) = location(&cx, page.text, duplicate.first_offset);
+            let (line, column) = location(&mut cx, page.text, duplicate.first_offset);
             let out = if current_source.is_some() {
                 out.write_static("; first at generated HTML ").write(&cx, page.url).write_static(" line ")
             } else { out.write_static("; first at line ") };
@@ -872,15 +872,15 @@ fn duplicate_id(&cx: Domain!['k], page: Parsed['k], duplicate: DuplicateId['k]) 
 }
 
 forall 'k.
-fn invalid_link(&cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
+fn invalid_link(&mut cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
     pages: ArenaVec[Parsed['k], 'k], outputs: ArenaMap[Str['k], Str['k], 'k],
     root: Str['k], base_path: Str['k], origin: Str['k]) -> bool {
     let target = match link.bases {
-        Some(bases) => scoped_target(&cx, page.url, base_path, origin, bases, link.value),
+        Some(bases) => scoped_target(&mut cx, page.url, base_path, origin, bases, link.value),
         None => link.value,
     };
-    let local_target = site_target(&cx, target, origin);
-    if local_target.eq(&cx, target) && external(&cx, local_target) { return false; }
+    let local_target = site_target(&mut cx, target, origin);
+    if local_target.eq(&cx, target) && external(&mut cx, local_target) { return false; }
     let hash = match local_target.find_byte(&cx, b'#', 0usize) {
         Some(at_pos) => at_pos,
         None => local_target.len(),
@@ -890,31 +890,31 @@ fn invalid_link(&cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
         None => hash,
     };
     let original_path = local_target.slice(0usize, query);
-    let fragment = if hash < local_target.len() { decoded(&cx, local_target.slice(hash + 1usize, local_target.len())) }
-        else { lit(&cx, "") };
-    var path = original_path;
+    let fragment = if hash < local_target.len() { decoded(&mut cx, local_target.slice(hash + 1usize, local_target.len())) }
+        else { lit(&mut cx, "") };
+    let mut path = original_path;
     if path.is_empty() { path = page.url; }
-    else if at(&cx, path, 0usize) == b'/' {
+    else if at(&mut cx, path, 0usize) == b'/' {
         if !base_path.is_empty() {
-            if path.eq(&cx, base_path) { path = lit(&cx, "/"); }
-            else if path.starts_with(&cx, base_path) && at(&cx, path, base_path.len()) == b'/' {
+            if path.eq(&cx, base_path) { path = lit(&mut cx, "/"); }
+            else if path.starts_with(&cx, base_path) && at(&mut cx, path, base_path.len()) == b'/' {
                 path = path.slice(base_path.len(), path.len());
             } else { return true; }
         }
     } else {
-        path = Buffer!::new().write(&cx, parent(&cx, page.url)).write(&cx, path).save(&cx);
+        path = Buffer!::new().write(&cx, parent(&mut cx, page.url)).write(&cx, path).save(&mut cx);
     }
-    let path = match normalized(&cx, decoded(&cx, path)) {
+    let path = match normalized(&mut cx, decoded(&mut cx, path)) {
         Some(found) => found,
         None => return true,
     };
-    let output = output_path(&cx, root, path);
-    if !outputs.contains(&cx, output) { return true; }
-    if !fragment.is_empty() && output.ends_with(&cx, lit(&cx, ".html")) {
-        var k = 0usize;
+    let output = output_path(&mut cx, root, path);
+    if !outputs.contains(&mut cx, output) { return true; }
+    if !fragment.is_empty() && output.ends_with(&cx, lit(&mut cx, ".html")) {
+        let mut k = 0usize;
         while k < pages.len(&cx) {
             let candidate = pages.at(&cx, k);
-            if candidate.output.eq(&cx, output) { return !candidate.ids.contains(&cx, fragment); }
+            if candidate.output.eq(&cx, output) { return !candidate.ids.contains(&mut cx, fragment); }
             k = k + 1usize;
         }
     }
@@ -922,41 +922,41 @@ fn invalid_link(&cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
 }
 
 forall 'k.
-fn validate(&cx: Domain!['k], documents: ArenaVec[Document['k], 'k], stylesheets: ArenaVec[Stylesheet['k], 'k],
+fn validate(&mut cx: Domain!['k], documents: ArenaVec[Document['k], 'k], stylesheets: ArenaVec[Stylesheet['k], 'k],
     xml_documents: ArenaVec[XmlDocument['k], 'k],
     outputs: ArenaMap[Str['k], Str['k], 'k], root: Str['k], base_path: Str['k], origin: Str['k]) -> Result[(), Buffer!] {
-    let pages: ArenaVec[Parsed['k], 'k] = ArenaVec::new(&cx);
-    var i = 0usize;
+    let pages: ArenaVec[Parsed['k], 'k] = ArenaVec::new(&mut cx);
+    let mut i = 0usize;
     while i < documents.len(&cx) {
-        pages.push(&cx, scan(&cx, documents.at(&cx, i)));
+        pages.push(&mut cx, scan(&mut cx, documents.at(&cx, i)));
         i = i + 1usize;
     }
     i = 0usize;
     while i < stylesheets.len(&cx) {
-        pages.push(&cx, scan_stylesheet(&cx, stylesheets.at(&cx, i)));
+        pages.push(&mut cx, scan_stylesheet(&mut cx, stylesheets.at(&cx, i)));
         i = i + 1usize;
     }
     i = 0usize;
     while i < xml_documents.len(&cx) {
-        pages.push(&cx, scan_xml(&cx, xml_documents.at(&cx, i)));
+        pages.push(&mut cx, scan_xml(&mut cx, xml_documents.at(&cx, i)));
         i = i + 1usize;
     }
-    var errors = Buffer!::new();
-    var count = 0usize;
+    let mut errors = Buffer!::new();
+    let mut count = 0usize;
     i = 0usize;
     while i < pages.len(&cx) {
         let page = pages.at(&cx, i);
-        var j = 0usize;
+        let mut j = 0usize;
         while j < page.duplicate_ids.len(&cx) {
-            errors = errors.put(duplicate_id(&cx, page, page.duplicate_ids.at(&cx, j)));
+            errors = errors.put(duplicate_id(&mut cx, page, page.duplicate_ids.at(&cx, j)));
             count = count + 1usize;
             j = j + 1usize;
         }
         j = 0usize;
         while j < page.targets.len(&cx) {
             let link = page.targets.at(&cx, j);
-            if invalid_link(&cx, page, link, pages, outputs, root, base_path, origin) {
-                errors = errors.put(broken(&cx, page, link));
+            if invalid_link(&mut cx, page, link, pages, outputs, root, base_path, origin) {
+                errors = errors.put(broken(&mut cx, page, link));
                 count = count + 1usize;
             }
             j = j + 1usize;
