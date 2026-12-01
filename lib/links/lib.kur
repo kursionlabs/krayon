@@ -313,7 +313,7 @@ fn scan(&mut cx: Domain!['k], document: Document['k]) -> Parsed['k] {
             }
         } else {
             let tag_start = pos;
-            let source_offset = document.source_tags.get(&mut cx, tag_start);
+            let source_offset = document.source_tags.get(&cx, tag_start);
             let mut name_end = pos + 1usize;
             while name_byte(at(&mut cx, html, name_end)) { name_end = name_end + 1usize; }
             if name_end == pos + 1usize { pos = pos + 1usize; }
@@ -359,7 +359,7 @@ fn scan(&mut cx: Domain!['k], document: Document['k]) -> Parsed['k] {
                                     Some(original) => { source_offsets.insert(&mut cx, value_start, original); },
                                     None => (),
                                 }
-                                match ids.get(&mut cx, value) {
+                                match ids.get(&cx, value) {
                                     Some(first_offset) => duplicate_ids.push(&mut cx,
                                         DuplicateId.{ value, offset: value_start, first_offset }),
                                     None => { ids.insert(&mut cx, value, value_start); },
@@ -727,7 +727,7 @@ fn css_replacement(&mut cx: Domain!['k], value: Str['k], sheet_url: Str['k], bas
         Some(found) => found,
         None => return Option::None,
     };
-    let hashed = match asset_urls.get(&mut cx, key) {
+    let hashed = match asset_urls.get(&cx, key) {
         Some(found) => found,
         None => return Option::None,
     };
@@ -749,7 +749,7 @@ fn css_dependencies(&mut cx: Domain!['k], css: Str['k], sheet_url: Str['k], base
         let target = targets.at(&cx, i);
         match css_key(&mut cx, target.value, sheet_url, base_path) {
             Some(path) => if path.ends_with(&cx, lit(&mut cx, ".css"))
-                && asset_urls.contains(&mut cx, path) { dependencies.push(&mut cx, path); },
+                && asset_urls.contains(&cx, path) { dependencies.push(&mut cx, path); },
             None => (),
         }
         i = i + 1usize;
@@ -805,7 +805,7 @@ fn location(&mut cx: Domain!['k], source: Str['k], offset: usize) -> (usize, usi
 
 forall 'k.
 fn markdown_location(&mut cx: Domain!['k], page: Parsed['k], offset: usize) -> Option[(usize, usize)] {
-    match page.source_offsets.get(&mut cx, offset) {
+    match page.source_offsets.get(&cx, offset) {
         Some(original) => match page.markdown_body {
             Some(body) => {
                 let (line, column) = location(&mut cx, body, original);
@@ -909,12 +909,12 @@ fn invalid_link(&mut cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
         None => return true,
     };
     let output = output_path(&mut cx, root, path);
-    if !outputs.contains(&mut cx, output) { return true; }
+    if !outputs.contains(&cx, output) { return true; }
     if !fragment.is_empty() && output.ends_with(&cx, lit(&mut cx, ".html")) {
         let mut k = 0usize;
         while k < pages.len(&cx) {
             let candidate = pages.at(&cx, k);
-            if candidate.output.eq(&cx, output) { return !candidate.ids.contains(&mut cx, fragment); }
+            if candidate.output.eq(&cx, output) { return !candidate.ids.contains(&cx, fragment); }
             k = k + 1usize;
         }
     }

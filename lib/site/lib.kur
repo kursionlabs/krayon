@@ -279,7 +279,7 @@ fn safe_path(&mut cx: Domain!['k], path: Str['k], absolute: bool) -> bool {
 
 forall 'k.
 fn config_string(&mut cx: Domain!['k], values: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static], fallback: Str['static]) -> Result[Str['k], Buffer!] {
-    match values.get(&mut cx, lit(&mut cx, name)) {
+    match values.get(&cx, lit(&mut cx, name)) {
         None => Result::Ok.(lit(&mut cx, fallback)),
         Some(value) => match value.as_string() {
             None => Result::Err.(Buffer!::new().write_static("krayon: config value must be a string: ").write_static(name).write_byte(b'\n')),
@@ -315,7 +315,7 @@ fn read_config(&mut cx: Domain!['k], root: Str['k]) -> Result[Config['k], Buffer
                 }
                 i = i + 1usize;
             }
-            let base_path = match values.get(&mut cx, lit(&mut cx, "base_path")) {
+            let base_path = match values.get(&cx, lit(&mut cx, "base_path")) {
                 None => lit(&mut cx, ""),
                 Some(value) => match value.as_string() {
                     None => return Result::Err.(report(&mut cx, "base_path must be a string", file)),
@@ -339,7 +339,7 @@ fn read_config(&mut cx: Domain!['k], root: Str['k]) -> Result[Config['k], Buffer
                     },
                 },
             };
-            let origin = match values.get(&mut cx, lit(&mut cx, "origin")) {
+            let origin = match values.get(&cx, lit(&mut cx, "origin")) {
                 None => lit(&mut cx, ""),
                 Some(value) => match value.as_string() {
                     None => return Result::Err.(report(&mut cx, "origin must be a string", file)),
@@ -355,14 +355,14 @@ fn read_config(&mut cx: Domain!['k], root: Str['k]) -> Result[Config['k], Buffer
                     },
                 },
             };
-            let definitions = match values.get(&mut cx, lit(&mut cx, "collections")) {
+            let definitions = match values.get(&cx, lit(&mut cx, "collections")) {
                 None => ArenaMap::new(&mut cx),
                 Some(value) => match value.as_table() {
                     Some(table) => table,
                     None => return Result::Err.(report(&mut cx, "collections must be a table", file)),
                 },
             };
-            let fingerprint_assets = match values.get(&mut cx, lit(&mut cx, "fingerprint_assets")) {
+            let fingerprint_assets = match values.get(&cx, lit(&mut cx, "fingerprint_assets")) {
                 None => false,
                 Some(value) => match value {
                     TomlValue::Boolean(enabled) => enabled,
@@ -370,7 +370,7 @@ fn read_config(&mut cx: Domain!['k], root: Str['k]) -> Result[Config['k], Buffer
                 },
             };
             let exclude = ArenaVec::new(&mut cx);
-            match values.get(&mut cx, lit(&mut cx, "exclude")) {
+            match values.get(&cx, lit(&mut cx, "exclude")) {
                 None => (),
                 Some(value) => {
                     let rules = match value.as_array() {
@@ -481,7 +481,7 @@ fn output_for_url(&mut cx: Domain!['k], output: Str['k], url: Str['k], source: S
 forall 'k.
 fn add_aliases(&mut cx: Domain!['k], build: Build['k], file: Str['k],
     fields: ArenaMap[Str['k], TomlValue['k], 'k], canonical: Str['k]) -> Result[(), Buffer!] {
-    let aliases = match fields.get(&mut cx, lit(&mut cx, "aliases")) {
+    let aliases = match fields.get(&cx, lit(&mut cx, "aliases")) {
         None => return Result::Ok.(()),
         Some(value) => match value.as_array() {
             Some(items) => items,
@@ -541,7 +541,7 @@ fn write_redirects(&mut cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!
 
 forall 'k.
 fn layout_name(&mut cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k]) -> Result[Option[Str['k]], Buffer!] {
-    match data.get(&mut cx, lit(&mut cx, "layout")) {
+    match data.get(&cx, lit(&mut cx, "layout")) {
         None => Result::Ok.(Option::None),
         Some(value) => match value.as_string() {
             None => Result::Err.(Buffer!::new().write_static("krayon: layout must be a string\n")),
@@ -561,7 +561,7 @@ fn site_value(&mut cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], 
             Some(dot) => {
                 let name = remaining.slice(0usize, dot);
                 if name.is_empty() { return Option::None; }
-                table = match table.get(&mut cx, name) {
+                table = match table.get(&cx, name) {
                     Some(value) => match value.as_table() {
                         Some(child) => child,
                         None => return Option::None,
@@ -571,7 +571,7 @@ fn site_value(&mut cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], 
                 remaining = remaining.slice(dot + 1usize, remaining.len());
             },
             None => if remaining.is_empty() { return Option::None; }
-                else { return table.get(&mut cx, remaining); },
+                else { return table.get(&cx, remaining); },
         }
     }
     Option::None
@@ -579,7 +579,7 @@ fn site_value(&mut cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], 
 
 forall 'k.
 fn draft(&mut cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], file: Str['k]) -> Result[bool, Buffer!] {
-    match data.get(&mut cx, lit(&mut cx, "draft")) {
+    match data.get(&cx, lit(&mut cx, "draft")) {
         None => Result::Ok.(false),
         Some(value) => match value.as_bool() {
             Some(flag) => Result::Ok.(flag),
@@ -644,7 +644,7 @@ fn generated_fields(&mut cx: Domain!['k], defaults: ArenaMap[Str['k], TomlValue[
         match defaults.key_at(&cx, i) {
             None => (),
             Some(key) => if !key.is(&cx, "generate") && !key.is(&cx, "permalink_pattern") {
-                match defaults.get(&mut cx, key) {
+                match defaults.get(&cx, key) {
                     None => (),
                     Some(value) => { let replaced = fields.insert(&mut cx, key, value); },
                 }
@@ -656,7 +656,7 @@ fn generated_fields(&mut cx: Domain!['k], defaults: ArenaMap[Str['k], TomlValue[
     while i < record.positions(&cx) {
         match record.key_at(&cx, i) {
             None => (),
-            Some(key) => match record.get(&mut cx, key) {
+            Some(key) => match record.get(&cx, key) {
                 None => (),
                 Some(value) => { let replaced = fields.insert(&mut cx, key, value); },
             },
@@ -673,7 +673,7 @@ fn merge_defaults(&mut cx: Domain!['k], inherited: ArenaMap[Str['k], TomlValue['
     let mut i = 0usize;
     while i < inherited.positions(&cx) {
         match inherited.key_at(&cx, i) {
-            Some(key) => match inherited.get(&mut cx, key) {
+            Some(key) => match inherited.get(&cx, key) {
                 Some(value) => { let replaced = fields.insert(&mut cx, key, value); },
                 None => (),
             },
@@ -684,7 +684,7 @@ fn merge_defaults(&mut cx: Domain!['k], inherited: ArenaMap[Str['k], TomlValue['
     i = 0usize;
     while i < local.positions(&cx) {
         match local.key_at(&cx, i) {
-            Some(key) => match local.get(&mut cx, key) {
+            Some(key) => match local.get(&cx, key) {
                 Some(value) => { let replaced = fields.insert(&mut cx, key, value); },
                 None => (),
             },
@@ -722,7 +722,7 @@ fn directory_defaults(&mut cx: Domain!['k], build: Build['k], relative: Str['k],
         }
         i = i + 1usize;
     }
-    match local.get(&mut cx, lit(&mut cx, "permalink_pattern")) {
+    match local.get(&cx, lit(&mut cx, "permalink_pattern")) {
         Some(value) => match value.as_string() {
             Some(pattern) => if pattern.is_empty() {
                 return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "permalink_pattern must not be empty")));
@@ -740,7 +740,7 @@ fn generate_pages(&mut cx: Domain!['k], build: Build['k], file: Str['k], templat
     if !source.starts_with(&cx, lit(&mut cx, "site.")) || source.len() <= 5usize {
         return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "generate must name a site data array, such as site.products")));
     }
-    let pattern = match template_page.data.get(&mut cx, lit(&mut cx, "permalink")) {
+    let pattern = match template_page.data.get(&cx, lit(&mut cx, "permalink")) {
         None => Option::None,
         Some(value) => match value.as_string() {
             Some(text) => Option::Some.(text),
@@ -768,12 +768,12 @@ fn generate_pages(&mut cx: Domain!['k], build: Build['k], file: Str['k], templat
             None => return Result::Err.(report_detail(&mut cx, label, lit(&mut cx, "generate item must be a table"))),
         };
         let fields = generated_fields(&mut cx, template_page.data, record);
-        if fields.contains(&mut cx, lit(&mut cx, "aliases")) {
+        if fields.contains(&cx, lit(&mut cx, "aliases")) {
             return Result::Err.(report_detail(&mut cx, label, lit(&mut cx, "aliases require an ordinary page")));
         }
         let is_draft = draft(&mut cx, fields, label)?;
         if build.include_drafts || !is_draft {
-            let url = match record.get(&mut cx, lit(&mut cx, "url")) {
+            let url = match record.get(&cx, lit(&mut cx, "url")) {
                 Some(value) => match value.as_string() {
                     Some(text) => text,
                     None => return Result::Err.(report_detail(&mut cx, label, lit(&mut cx, "generate item url must be a string"))),
@@ -813,7 +813,7 @@ fn pagination_url(&mut cx: Domain!['k], base: Str['k], pattern: Option[Paginatio
 forall 'k.
 fn select_records(&mut cx: Domain!['k], all: ArenaVec[TomlValue['k], 'k],
     rules: ArenaMap[Str['k], TomlValue['k], 'k], file: Str['k]) -> Result[ArenaVec[TomlValue['k], 'k], Buffer!] {
-    let all = match rules.get(&mut cx, lit(&mut cx, "where")) {
+    let all = match rules.get(&cx, lit(&mut cx, "where")) {
         None => all,
         Some(value) => {
             let rule = match value.as_table() {
@@ -821,15 +821,15 @@ fn select_records(&mut cx: Domain!['k], all: ArenaVec[TomlValue['k], 'k],
                 None => return Result::Err.(report_detail(&mut cx, file,
                     lit(&mut cx, "where must be a table with field and equals"))),
             };
-            let field = match rule.get(&mut cx, lit(&mut cx, "field")) {
+            let field = match rule.get(&cx, lit(&mut cx, "field")) {
                 Some(value) => match value.as_string() {
                     Some(text) => text,
                     None => return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "where.field must be a string"))),
                 },
                 None => return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "where requires field"))),
             };
-            let equals = rule.get(&mut cx, lit(&mut cx, "equals"));
-            let contains = rule.get(&mut cx, lit(&mut cx, "contains"));
+            let equals = rule.get(&cx, lit(&mut cx, "equals"));
+            let contains = rule.get(&cx, lit(&mut cx, "contains"));
             if equals.is_some() && contains.is_some() {
                 return Result::Err.(report_detail(&mut cx, file,
                     lit(&mut cx, "where accepts either equals or contains")));
@@ -853,9 +853,9 @@ fn select_records(&mut cx: Domain!['k], all: ArenaVec[TomlValue['k], 'k],
             }
         },
     };
-    let all = match rules.get(&mut cx, lit(&mut cx, "sort_by")) {
+    let all = match rules.get(&cx, lit(&mut cx, "sort_by")) {
         None => {
-            if rules.contains(&mut cx, lit(&mut cx, "sort_order")) {
+            if rules.contains(&cx, lit(&mut cx, "sort_order")) {
                 return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "sort_order requires sort_by")));
             }
             all
@@ -865,7 +865,7 @@ fn select_records(&mut cx: Domain!['k], all: ArenaVec[TomlValue['k], 'k],
                 Some(text) => text,
                 None => return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "sort_by must be a string"))),
             };
-            let descending = match rules.get(&mut cx, lit(&mut cx, "sort_order")) {
+            let descending = match rules.get(&cx, lit(&mut cx, "sort_order")) {
                 None => false,
                 Some(value) => match value.as_string() {
                     Some(order) => if order.is(&cx, "desc") { true }
@@ -892,7 +892,7 @@ fn paginate_pages(&mut cx: Domain!['k], build: Build['k], file: Str['k], templat
         return Result::Err.(report_detail(&mut cx, file,
             lit(&mut cx, "paginate must name a site data array or collection")));
     }
-    let page_size = match template_page.data.get(&mut cx, lit(&mut cx, "page_size")) {
+    let page_size = match template_page.data.get(&cx, lit(&mut cx, "page_size")) {
         Some(value) => match value.as_integer() {
             Some(number) => if number > 0i64 { number as usize }
                 else { return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "page_size must be a positive integer"))); },
@@ -900,12 +900,12 @@ fn paginate_pages(&mut cx: Domain!['k], build: Build['k], file: Str['k], templat
         },
         None => return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "paginate requires page_size"))),
     };
-    if template_page.data.contains(&mut cx, lit(&mut cx, "pagination")) {
+    if template_page.data.contains(&cx, lit(&mut cx, "pagination")) {
         return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "pagination is a reserved page field")));
     }
     let is_draft = draft(&mut cx, template_page.data, file)?;
     if is_draft && !build.include_drafts { return Result::Ok.(()); }
-    let base = match template_page.data.get(&mut cx, lit(&mut cx, "permalink")) {
+    let base = match template_page.data.get(&cx, lit(&mut cx, "permalink")) {
         None => default_url,
         Some(value) => match value.as_string() {
             Some(text) => text,
@@ -915,7 +915,7 @@ fn paginate_pages(&mut cx: Domain!['k], build: Build['k], file: Str['k], templat
     if !safe_path(&mut cx, base, true) || !base.ends_with(&cx, lit(&mut cx, "/")) {
         return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "paginate permalink must be a safe directory URL ending in /")));
     }
-    let pattern = match template_page.data.get(&mut cx, lit(&mut cx, "page_permalink")) {
+    let pattern = match template_page.data.get(&cx, lit(&mut cx, "page_permalink")) {
         None => Option::None,
         Some(value) => {
             let text = match value.as_string() {
@@ -944,7 +944,7 @@ fn paginate_pages(&mut cx: Domain!['k], build: Build['k], file: Str['k], templat
         },
     };
     let value = if collection {
-        match build.collections.get(&mut cx, source.slice(12usize, source.len())) {
+        match build.collections.get(&cx, source.slice(12usize, source.len())) {
             Some(found) => found,
             None => return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "paginate source is missing"))),
         }
@@ -1041,14 +1041,14 @@ fn collect_page(&mut cx: Domain!['k], build: Build['k], relative: Str['k],
     };
     let parsed = Page.{ data: merge_defaults(&mut cx, defaults, parsed.data), source_urls: parsed.source_urls,
         url: parsed.url, body: parsed.body, body_line: parsed.body_line };
-    if parsed.data.contains(&mut cx, lit(&mut cx, "aliases"))
-        && (parsed.data.contains(&mut cx, lit(&mut cx, "generate")) || parsed.data.contains(&mut cx, lit(&mut cx, "paginate"))) {
+    if parsed.data.contains(&cx, lit(&mut cx, "aliases"))
+        && (parsed.data.contains(&cx, lit(&mut cx, "generate")) || parsed.data.contains(&cx, lit(&mut cx, "paginate"))) {
         return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "aliases require an ordinary page")));
     }
-    match parsed.data.get(&mut cx, lit(&mut cx, "paginate")) {
+    match parsed.data.get(&cx, lit(&mut cx, "paginate")) {
         None => (),
         Some(value) => {
-            if parsed.data.contains(&mut cx, lit(&mut cx, "generate")) {
+            if parsed.data.contains(&cx, lit(&mut cx, "generate")) {
                 return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "paginate and generate cannot be combined")));
             }
             let html = match format { TemplateFormat::Html => true, _ => false };
@@ -1066,7 +1066,7 @@ fn collect_page(&mut cx: Domain!['k], build: Build['k], relative: Str['k],
             return paginate_pages(&mut cx, build, file, parsed, source, url);
         },
     }
-    match parsed.data.get(&mut cx, lit(&mut cx, "generate")) {
+    match parsed.data.get(&cx, lit(&mut cx, "generate")) {
         None => (),
         Some(value) => {
             if is_markdown { return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "generate requires an HTML template"))); }
@@ -1080,11 +1080,11 @@ fn collect_page(&mut cx: Domain!['k], build: Build['k], relative: Str['k],
     let is_draft = draft(&mut cx, parsed.data, file)?;
     if is_draft && !build.include_drafts { return Result::Ok.(()); }
     let html = match format { TemplateFormat::Html => true, _ => false };
-    if !html && parsed.data.contains(&mut cx, lit(&mut cx, "aliases")) {
+    if !html && parsed.data.contains(&cx, lit(&mut cx, "aliases")) {
         return Result::Err.(report_detail(&mut cx, file, lit(&mut cx, "aliases require an HTML page")));
     }
-    let url = match parsed.data.get(&mut cx, lit(&mut cx, "permalink")) {
-        None => match parsed.data.get(&mut cx, lit(&mut cx, "permalink_pattern")) {
+    let url = match parsed.data.get(&cx, lit(&mut cx, "permalink")) {
+        None => match parsed.data.get(&cx, lit(&mut cx, "permalink_pattern")) {
             None => url,
             Some(value) => {
                 let pattern = match value.as_string() {
@@ -1093,7 +1093,7 @@ fn collect_page(&mut cx: Domain!['k], build: Build['k], relative: Str['k],
                 };
                 if pattern.is_empty() { url }
                 else {
-                    if !parsed.data.contains(&mut cx, lit(&mut cx, "slug")) {
+                    if !parsed.data.contains(&cx, lit(&mut cx, "slug")) {
                         let filename = basename(&mut cx, relative);
                         let extension = if is_markdown { 3usize } else { format_suffix(&mut cx, format).len() };
                         let slug = filename.slice(0usize, filename.len() - extension);
@@ -1160,10 +1160,10 @@ fn strip_source_markers(&mut cx: Domain!['k], html: Str['k], body_len: usize)
 forall 'k.
 fn render_page(&mut cx: Domain!['k], build: Build['k], source: SourcePage['k]) -> Result[(), Buffer!] {
     let original = source.page;
-    if original.data.contains(&mut cx, lit(&mut cx, "collection_navigation")) {
+    if original.data.contains(&cx, lit(&mut cx, "collection_navigation")) {
         return Result::Err.(report_detail(&mut cx, source.file, lit(&mut cx, "collection_navigation is a reserved page field")));
     }
-    let page = match build.navigation.get(&mut cx, original.url) {
+    let page = match build.navigation.get(&cx, original.url) {
         Some(value) => {
             let fields = generated_fields(&mut cx, original.data, ArenaMap::new(&mut cx));
             let replaced = fields.insert(&mut cx, lit(&mut cx, "collection_navigation"), value);
@@ -1177,7 +1177,7 @@ fn render_page(&mut cx: Domain!['k], build: Build['k], source: SourcePage['k]) -
         build.asset_urls, build.fingerprint_assets, relative, true) {
             Ok(result) => {
                 let (html, found) = result;
-                if page.data.contains(&mut cx, lit(&mut cx, "headings")) {
+                if page.data.contains(&cx, lit(&mut cx, "headings")) {
                     html.dispose();
                     return Result::Err.(report_detail(&mut cx, source.file, lit(&mut cx, "headings is a reserved Markdown page field")));
                 }
@@ -1460,7 +1460,7 @@ forall 'k.
 fn fingerprint_stylesheet(&mut cx: Domain!['k], build: Build['k], url: Str['k],
     states: ArenaMap[Str['k], u8, 'k], depth: usize) -> Result[(), Buffer!] {
     if depth >= 64usize { return Result::Err.(report(&mut cx, "CSS dependency tree too deep", url)); }
-    match states.get(&mut cx, url) {
+    match states.get(&cx, url) {
         Some(state) => {
             if state == 1u8 { return Result::Err.(report(&mut cx, "CSS dependency cycle", url)); }
             if state == 2u8 { return Result::Ok.(()); }
@@ -1648,7 +1648,7 @@ fn copy_assets(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth:
                             Err(message) => { directory.dispose(); return Result::Err.(message); },
                         }
                         let url = asset_url(&mut cx, build, child);
-                        let hashed_url = match build.asset_urls.get(&mut cx, url) {
+                        let hashed_url = match build.asset_urls.get(&cx, url) {
                             Some(found) => found,
                             None => { directory.dispose(); return Result::Err.(report(&mut cx, "asset was not scanned", source)); },
                         };
@@ -1920,7 +1920,7 @@ fn collection_item(&mut cx: Domain!['k], source: SourcePage['k]) -> TomlValue['k
     while i < page.data.positions(&cx) {
         match page.data.key_at(&cx, i) {
             None => (),
-            Some(key) => match page.data.get(&mut cx, key) {
+            Some(key) => match page.data.get(&cx, key) {
                 None => (),
                 Some(value) => { let replaced = fields.insert(&mut cx, key, value); },
             },
@@ -2000,7 +2000,7 @@ fn collection_name(&mut cx: Domain!['k], name: Str['k]) -> bool {
 
 forall 'k.
 fn publish_named_collections(&mut cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
-    let pages = match build.collections.get(&mut cx, lit(&mut cx, "pages")) {
+    let pages = match build.collections.get(&cx, lit(&mut cx, "pages")) {
         Some(value) => match value.as_array() {
             Some(array) => array,
             None => return Result::Err.(report(&mut cx, "page collection is not an array", build.config_file)),
@@ -2016,7 +2016,7 @@ fn publish_named_collections(&mut cx: Domain!['k], build: Build['k]) -> Result[(
                     return Result::Err.(report_detail(&mut cx, build.config_file,
                         Buffer!::new().write_static("invalid collection name: ").write(&cx, name).save(&mut cx)));
                 }
-                let rules = match build.definitions.get(&mut cx, name) {
+                let rules = match build.definitions.get(&cx, name) {
                     Some(value) => match value.as_table() {
                         Some(table) => table,
                         None => return Result::Err.(report_detail(&mut cx, build.config_file,
@@ -2051,7 +2051,7 @@ fn publish_collection_navigation(&mut cx: Domain!['k], build: Build['k]) -> () {
     while i < build.definitions.positions(&cx) {
         match build.definitions.key_at(&cx, i) {
             None => (),
-            Some(name) => match build.collections.get(&mut cx, name) {
+            Some(name) => match build.collections.get(&cx, name) {
                 None => (),
                 Some(value) => match value.as_array() {
                     None => (),
@@ -2061,12 +2061,12 @@ fn publish_collection_navigation(&mut cx: Domain!['k], build: Build['k]) -> () {
                             let item = items.at(&cx, j);
                             match item.as_table() {
                                 None => (),
-                                Some(record) => match record.get(&mut cx, lit(&mut cx, "url")) {
+                                Some(record) => match record.get(&cx, lit(&mut cx, "url")) {
                                     None => (),
                                     Some(url_value) => match url_value.as_string() {
                                         None => (),
                                         Some(url) => {
-                                            let per_page = match build.navigation.get(&mut cx, url) {
+                                            let per_page = match build.navigation.get(&cx, url) {
                                                 Some(value) => match value.as_table() {
                                                     Some(table) => table,
                                                     None => ArenaMap::new(&mut cx),
@@ -2106,7 +2106,7 @@ fn discover_site(&mut cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] 
     while j < build.asset_urls.positions(&cx) {
         match build.asset_urls.key_at(&cx, j) {
             None => (),
-            Some(url) => match build.asset_urls.get(&mut cx, url) {
+            Some(url) => match build.asset_urls.get(&cx, url) {
                 None => (),
                 Some(fingerprinted) => {
                     let replaced = asset_values.insert(&mut cx, url, TomlValue::String.(fingerprinted));
@@ -2153,7 +2153,7 @@ fn render_site(&mut cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
                 html: load(&mut cx, source.destination)?,
                 markdown_body: if source.is_markdown { Option::Some.(source.page.body) } else { Option::None },
                 body_line: source.page.body_line,
-                source_tags: match build.markdown_positions.get(&mut cx, source.destination) {
+                source_tags: match build.markdown_positions.get(&cx, source.destination) {
                     Some(positions) => positions,
                     None => ArenaMap::new(&mut cx),
                 },
@@ -2215,13 +2215,13 @@ fn read_site_data(&mut cx: Domain!['k], source: Str['k], config: Config['k])
             Err(e) => return Result::Err.(report_detail(&mut cx, site_file, lit(&mut cx, e.message))),
         }
     } else { ArenaMap::new(&mut cx) };
-    if site_data.contains(&mut cx, lit(&mut cx, "base_path")) {
+    if site_data.contains(&cx, lit(&mut cx, "base_path")) {
         return Result::Err.(report(&mut cx, "site data key is reserved", lit(&mut cx, "base_path")));
     }
-    if site_data.contains(&mut cx, lit(&mut cx, "origin")) {
+    if site_data.contains(&cx, lit(&mut cx, "origin")) {
         return Result::Err.(report(&mut cx, "site data key is reserved", lit(&mut cx, "origin")));
     }
-    if site_data.contains(&mut cx, lit(&mut cx, "asset_urls")) {
+    if site_data.contains(&cx, lit(&mut cx, "asset_urls")) {
         return Result::Err.(report(&mut cx, "site data key is reserved", lit(&mut cx, "asset_urls")));
     }
     let replaced = site_data.insert(&mut cx, lit(&mut cx, "base_path"), TomlValue::String.(config.base_path));
@@ -2349,7 +2349,7 @@ fn route_listing_source(&mut cx: Domain!['k], root: Str['k], config: Config['k],
     let mut asset_count = 0usize;
     while i < assets.len(&cx) {
         let original = assets.at(&cx, i);
-        match build.asset_urls.get(&mut cx, original) {
+        match build.asset_urls.get(&cx, original) {
             Some(preferred) => {
                 let source = original.slice(1usize, original.len());
                 let url = prefix(&mut cx, build.base_path, preferred);

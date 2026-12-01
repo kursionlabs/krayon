@@ -151,7 +151,7 @@ fn source_link(&mut cx: Domain!['k], links: LinkContext['k], target: Str['k]) ->
         Some(found) => found,
         None => return asset_link(&mut cx, links, target),
     };
-    match links.urls.get(&mut cx, key) {
+    match links.urls.get(&cx, key) {
         Some(url) => prefix(&mut cx, links.base,
             Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&mut cx)),
         None => asset_link(&mut cx, links, target),
@@ -173,7 +173,7 @@ fn asset_link(&mut cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> 
         None => return prefix(&mut cx, links.base, target),
     };
     let key = Buffer!::new().write_static("/").write(&cx, relative).save(&mut cx);
-    match links.asset_urls.get(&mut cx, key) {
+    match links.asset_urls.get(&cx, key) {
         Some(url) => prefix(&mut cx, links.base,
             Buffer!::new().write(&cx, url).write(&cx, target.slice(end, target.len())).save(&mut cx)),
         None => prefix(&mut cx, links.base, target),
@@ -675,12 +675,12 @@ fn heading(&mut cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], 
     }
     let plain = heading_text(&mut cx, text);
     if !id.is_empty() {
-        if ids.contains(&mut cx, id) { classes.dispose(); out.dispose(); return Result::Err.(lit(&mut cx, "duplicate heading ID")); }
+        if ids.contains(&cx, id) { classes.dispose(); out.dispose(); return Result::Err.(lit(&mut cx, "duplicate heading ID")); }
     } else {
         let slug = heading_slug(&mut cx, plain);
         id = slug;
         let mut number = 2usize;
-        while ids.contains(&mut cx, id) {
+        while ids.contains(&cx, id) {
             id = Buffer!::new().write(&cx, slug).write_byte(b'-').put(number).save(&mut cx);
             number = number + 1usize;
         }

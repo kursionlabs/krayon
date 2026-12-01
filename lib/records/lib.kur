@@ -27,13 +27,13 @@ fn field(&mut cx: Domain!['k], record: TomlValue['k], path: Str['k]) -> Option[T
         match remaining.find_byte(&cx, b'.', 0usize) {
             Some(dot) => {
                 if dot == 0usize { return Option::None; }
-                value = match table.get(&mut cx, remaining.slice(0usize, dot)) {
+                value = match table.get(&cx, remaining.slice(0usize, dot)) {
                     Some(found) => found,
                     None => return Option::None,
                 };
                 remaining = remaining.slice(dot + 1usize, remaining.len());
             },
-            None => return table.get(&mut cx, remaining),
+            None => return table.get(&cx, remaining),
         }
     }
     Option::None

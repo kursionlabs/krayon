@@ -111,7 +111,7 @@ fn parse_page(&mut cx: Domain!['k], source: Str['k], url: Str['k]) -> Result[Pag
 
 forall 'k.
 fn field(&mut cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static]) -> Option[TomlValue['k]] {
-    table.get(&mut cx, lit(&mut cx, name))
+    table.get(&cx, lit(&mut cx, name))
 }
 
 forall 'k.
@@ -177,7 +177,7 @@ fn lookup_table(&mut cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], 'k
         match path.find_byte(&cx, b'.', 0usize) {
             Some(dot) => {
                 let key = path.slice(0usize, dot);
-                match table.get(&mut cx, key) {
+                match table.get(&cx, key) {
                     None => return Option::None,
                     Some(value) => match value.as_table() {
                         None => return Option::None,
@@ -186,7 +186,7 @@ fn lookup_table(&mut cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], 'k
                 }
                 path = path.slice(dot + 1usize, path.len());
             },
-            None => return table.get(&mut cx, path),
+            None => return table.get(&cx, path),
         }
     }
     Option::None
@@ -233,7 +233,7 @@ fn resolve(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
         let mut path = target.slice(0usize, end);
         if path.starts_with(&cx, lit(&mut cx, "/")) { path = path.slice(1usize, path.len()); }
         else if path.starts_with(&cx, lit(&mut cx, "./")) { path = path.slice(2usize, path.len()); }
-        let url = match page.source_urls.get(&mut cx, path) {
+        let url = match page.source_urls.get(&cx, path) {
             Some(found) => found,
             None => return Option::None,
         };
@@ -259,14 +259,14 @@ fn resolve(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
         let mut end = target.len();
         match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
         match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
-        let paths = match site.get(&mut cx, lit(&mut cx, "asset_urls")) {
+        let paths = match site.get(&cx, lit(&mut cx, "asset_urls")) {
             Some(value) => match value.as_table() {
                 Some(table) => table,
                 None => return Option::None,
             },
             None => return Option::None,
         };
-        let url = match paths.get(&mut cx, target.slice(0usize, end)) {
+        let url = match paths.get(&cx, target.slice(0usize, end)) {
             Some(value) => match value.as_string() {
                 Some(found) => found,
                 None => return Option::None,
@@ -460,7 +460,7 @@ fn json_value(&mut cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: u
                 let key = keys.at(&cx, i);
                 if i > 0usize { out = out.write_byte(b','); }
                 out = escape_json(&mut cx, out.write_byte(b'"'), key).write_static("\":");
-                let field = match table.get(&mut cx, key) {
+                let field = match table.get(&cx, key) {
                     Some(found) => found,
                     None => { out.dispose(); return Result::Err.(lit(&mut cx, "JSON table key disappeared")); },
                 };
@@ -628,14 +628,14 @@ fn query_array(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                     None => return Result::Err.(filter),
                 };
                 let mut matches = false;
-                match table.get(&mut cx, lit(&mut cx, "parent")) {
+                match table.get(&cx, lit(&mut cx, "parent")) {
                     Some(field) => match field.as_string() {
                         Some(url) => { matches = url.eq(&cx, parent); },
                         None => return Result::Err.(filter),
                     },
                     None => (),
                 }
-                match table.get(&mut cx, lit(&mut cx, "parents")) {
+                match table.get(&cx, lit(&mut cx, "parents")) {
                     Some(field) => match field.as_array() {
                         Some(parents) => {
                             let mut j = 0usize;
@@ -711,7 +711,7 @@ fn query_array(&mut cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                         Some(table) => table,
                         None => return Result::Err.(filter),
                     };
-                    let key = match table.get(&mut cx, field_name) {
+                    let key = match table.get(&cx, field_name) {
                         Some(field) => match scalar(&mut cx, field) {
                             Some(text) => text,
                             None => return Result::Err.(filter),
