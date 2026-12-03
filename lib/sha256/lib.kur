@@ -1,12 +1,12 @@
-use std::dispose::Disposable;
-use std::fmt::Writer;
+use std::dispose::Dispose;
+use std::fmt::Write;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::collections::arena_vec::ArenaVec;
 use std::io::{Error, File!};
 use std::option::{Option, Result};
 use std::str::Str;
-use std::cap::Reads;
+use std::cap::Read;
 
 forall 'k.
 exposed struct Hasher {
@@ -142,7 +142,7 @@ fn compress(&mut cx: Domain!['k], hash: Hasher['k]) -> () {
     let previous = hash.state.replace(&mut cx, 7usize, hash.state.at(&cx, 7usize) + h);
 }
 
-forall 'k, 'b, C where Reads[C -> 'b].
+forall 'k, 'b, C where Read[C -> 'b].
 fn hash_bytes(&mut cx: Domain!['k], hash: Hasher['k], &read: C, bytes: Str['b]) -> Hasher['k] {
     let mut used = hash.used;
     let mut total = hash.total;

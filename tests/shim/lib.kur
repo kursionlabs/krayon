@@ -1,4 +1,4 @@
-use std::dispose::Disposable;
+use std::dispose::Dispose;
 use std::arena::Domain!;
 use std::option::{Option, Result};
 use std::process::{Args, hash_seed};

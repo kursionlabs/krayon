@@ -1,6 +1,6 @@
 //! Builds a private local preview and serves it until the listener joins.
-use std::dispose::Disposable;
-use std::fmt::Writer;
+use std::dispose::Dispose;
+use std::fmt::Write;
 use server::{Server!, static_files};
 use site::{build_preview, clean_after_error, real_path, remove_tree};
 use std::arena::Domain!;

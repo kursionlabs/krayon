@@ -1,10 +1,10 @@
-use std::dispose::Disposable;
+use std::dispose::Dispose;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::collections::arena_map::ArenaMap;
 use std::collections::arena_vec::ArenaVec;
 use std::fs::{canonicalize, read_to_arena};
-use std::fmt::Writer;
+use std::fmt::Write;
 use std::option::{Option, Result};
 use std::str::Str;
 use std::slice::Slice;

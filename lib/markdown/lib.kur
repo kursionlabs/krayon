@@ -1,5 +1,5 @@
-use std::dispose::Disposable;
-use std::fmt::Writer;
+use std::dispose::Dispose;
+use std::fmt::Write;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::collections::arena_map::ArenaMap;

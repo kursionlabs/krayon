@@ -1,5 +1,5 @@
 //! Lexical filesystem path operations proposed for the Kursal standard library.
-use std::fmt::Writer;
+use std::fmt::Write;
 //! These functions only inspect bytes; they do not access the filesystem or
 //! resolve `.` / `..` / symlinks. The separator is `/`.
 
