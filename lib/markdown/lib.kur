@@ -32,10 +32,10 @@ struct LinkContext {
 struct SourceSegment { start: usize, length: usize, original: usize }
 
 forall 'k.
-fn empty(&mut cx: Domain!['k]) -> Str['k] { Str::from_static(&mut cx, "") }
+fn empty(&mut cx: Domain!['k]) -> Str['k] { Str::from_static(&cx, "") }
 
 forall 'k.
-fn lit(&mut cx: Domain!['k], s: Str['static]) -> Str['k] { Str::from_static(&mut cx, s) }
+fn lit(&mut cx: Domain!['k], s: Str['static]) -> Str['k] { Str::from_static(&cx, s) }
 
 forall 'k.
 fn starts(&mut cx: Domain!['k], s: Str['k], prefix: Str['static]) -> bool {

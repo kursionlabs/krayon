@@ -16,8 +16,8 @@ extern "C" fn uv_chdir(path: *u8) -> i32;
 
 forall 'k.
 fn workspace(&mut cx: Domain!['k]) -> Result[Str['k], Buffer!] {
-    let fallback = Str::from_static(&mut cx, "/tmp");
-    let directory = match variable(&cx, Str::from_static(&mut cx, "TMPDIR")) {
+    let fallback = Str::from_static(&cx, "/tmp");
+    let directory = match variable(&cx, Str::from_static(&cx, "TMPDIR")) {
         Some(value) => {
             let path = value.save(&mut cx);
             if path.is_empty() { fallback } else { path }

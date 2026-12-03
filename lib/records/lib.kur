@@ -44,7 +44,7 @@ fn scalar(&mut cx: Domain!['k], value: TomlValue['k]) -> Option[Str['k]] {
     match value {
         TomlValue::String(text) => Option::Some.(text),
         TomlValue::Integer(number) => Option::Some.(Buffer!::new().put(number).save(&mut cx)),
-        TomlValue::Boolean(flag) => Option::Some.(Str::from_static(&mut cx, if flag { "true" } else { "false" })),
+        TomlValue::Boolean(flag) => Option::Some.(Str::from_static(&cx, if flag { "true" } else { "false" })),
         TomlValue::Datetime(date) => Option::Some.(date.text),
         _ => Option::None,
     }
@@ -126,7 +126,7 @@ fn numeric_order(less: bool, equal: bool) -> Order {
 }
 
 forall 'k.
-fn compare(&mut cx: Domain!['k], a: TomlValue['k], b: TomlValue['k]) -> Order {
+fn compare(&cx: Domain!['k], a: TomlValue['k], b: TomlValue['k]) -> Order {
     match a {
         TomlValue::String(left) => match b {
             TomlValue::String(right) => left.cmp(&cx, right),
@@ -178,8 +178,8 @@ fn sort_records(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: 
         entries.push(&mut cx, Entry.{ value, key: sort_key, index: i });
         i = i + 1usize;
     }
-    entries.sort_by(&mut cx, |&mut cx, a, b| {
-        let order = compare(&mut cx, a.key, b.key);
+    entries.sort_by(&mut cx, |&cx, a, b| {
+        let order = compare(&cx, a.key, b.key);
         let order = if descending { order.reverse() } else { order };
         if order.is_eq() { numeric_order(a.index < b.index, a.index == b.index) } else { order }
     });

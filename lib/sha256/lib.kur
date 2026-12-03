@@ -6,7 +6,7 @@ use std::collections::arena_vec::ArenaVec;
 use std::io::{Error, File!};
 use std::option::{Option, Result};
 use std::str::Str;
-use std::slice::ReadBytes;
+use std::cap::Reads;
 
 forall 'k.
 exposed struct Hasher {
@@ -142,17 +142,14 @@ fn compress(&mut cx: Domain!['k], hash: Hasher['k]) -> () {
     let previous = hash.state.replace(&mut cx, 7usize, hash.state.at(&cx, 7usize) + h);
 }
 
-forall 'k, C, S where ReadBytes[C, S], Copy[S].
-fn hash_bytes(&mut cx: Domain!['k], hash: Hasher['k], &read: C, bytes: S) -> Hasher['k] {
+forall 'k, 'b, C where Reads[C -> 'b].
+fn hash_bytes(&mut cx: Domain!['k], hash: Hasher['k], &read: C, bytes: Str['b]) -> Hasher['k] {
     let mut used = hash.used;
     let mut total = hash.total;
     let mut i = 0usize;
-    let count = ReadBytes[C, S]::len(&read, bytes);
+    let count = bytes.len();
     while i < count {
-        let value = match ReadBytes[C, S]::get(&read, bytes, i) {
-            Some(found) => found,
-            None => 0u8,
-        };
+        let value = bytes.at(&read, i);
         used = absorb(&mut cx, hash, used, value);
         total = total + 1u64;
         i = i + 1usize;
@@ -239,7 +236,7 @@ fn digest_file(&mut cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error] {
         if count == 0usize { going = false; }
         else {
             let mut exists 'b. (tag, bytes, restore) = chunk.open();
-            hash = hash_bytes(&mut cx, hash, &tag, bytes);
+            hash = hash_bytes(&mut cx, hash, &tag, bytes.as_str());
             chunk = restore.restore(tag).clear();
             if count < 65536usize { going = false; }
         }

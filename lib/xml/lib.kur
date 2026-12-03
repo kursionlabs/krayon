@@ -43,7 +43,7 @@ fn xml_char(code: u32) -> bool {
 
 forall 'k.
 fn scalar(&mut cx: Domain!['k], text: Str['k], i: usize) -> Result[(u32, usize), Error] {
-    match decode(&cx, text, i) {
+    match text.view(&cx, |&bytes| decode(&bytes, i)) {
         Some(pair) => {
             let (code, next) = pair;
             if !xml_char(code) { return Result::Err.(fail(i, "invalid XML character")); }
@@ -92,7 +92,7 @@ fn lower(c: u8) -> u8 { if c >= b'A' && c <= b'Z' { c + 32u8 } else { c } }
 
 forall 'k.
 fn equal_ci(&mut cx: Domain!['k], text: Str['k], expected: Str['static]) -> bool {
-    let expected = Str::from_static(&mut cx, expected);
+    let expected = Str::from_static(&cx, expected);
     if text.len() != expected.len() { return false; }
     let mut i = 0usize;
     while i < text.len() {
@@ -212,7 +212,7 @@ fn declaration(&mut cx: Domain!['k], text: Str['k], start: usize) -> Result[usiz
     let mut i = start + 5usize;
     if !space(byte(&mut cx, text, i)) { return Result::Err.(fail(i, "expected XML version")); }
     i = skip_space(&mut cx, text, i);
-    if !text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "version")) {
+    if !text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "version")) {
         return Result::Err.(fail(i, "expected XML version"));
     }
     i = skip_space(&mut cx, text, i + 7usize);
@@ -309,7 +309,7 @@ fn validate(&mut cx: Domain!['k], text: Str['k]) -> Result[(), Error] {
         && byte(&mut cx, text, 1usize) == 187u8 && byte(&mut cx, text, 2usize) == 191u8 {
         i = 3usize;
     }
-    if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<?xml"))
+    if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<?xml"))
         && space(byte(&mut cx, text, i + 5usize)) {
         i = declaration(&mut cx, text, i)?;
     }
@@ -329,16 +329,16 @@ fn validate(&mut cx: Domain!['k], text: Str['k]) -> Result[(), Error] {
                 let (code, next) = scalar(&mut cx, text, i)?;
                 i = next;
             }
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<!--")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<!--")) {
             i = comment(&mut cx, text, i)?;
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<![CDATA[")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<![CDATA[")) {
             if open.len(&cx) == 0usize { return Result::Err.(fail(i, "CDATA outside XML root element")); }
             i = cdata(&mut cx, text, i)?;
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<!")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<!")) {
             return Result::Err.(fail(i, "DTD declarations are not supported"));
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<?")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<?")) {
             i = processing_instruction(&mut cx, text, i)?;
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "</")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "</")) {
             let (tag, next) = end_tag(&mut cx, text, i)?;
             let expected = match open.pop(&mut cx) {
                 Some(name) => name,
@@ -401,14 +401,14 @@ fn append_reference(&mut cx: Domain!['k], out: Buffer!, text: Str['k], start: us
 
 forall 'k.
 fn loc_name(&mut cx: Domain!['k], tag: Str['k]) -> bool {
-    tag.is(&cx, "loc") || tag.ends_with(&cx, Str::from_static(&mut cx, ":loc"))
+    tag.is(&cx, "loc") || tag.ends_with(&cx, Str::from_static(&cx, ":loc"))
 }
 
 forall 'k.
 fn sitemap_root(&mut cx: Domain!['k], tag: Str['k]) -> bool {
     tag.is(&cx, "urlset") || tag.is(&cx, "sitemapindex")
-        || tag.ends_with(&cx, Str::from_static(&mut cx, ":urlset"))
-        || tag.ends_with(&cx, Str::from_static(&mut cx, ":sitemapindex"))
+        || tag.ends_with(&cx, Str::from_static(&cx, ":urlset"))
+        || tag.ends_with(&cx, Str::from_static(&cx, ":sitemapindex"))
 }
 
 forall 'k.
@@ -465,7 +465,7 @@ fn named_attribute(&mut cx: Domain!['k], text: Str['k], tag_start: usize, wanted
 forall 'k.
 fn atom_namespace(&mut cx: Domain!['k], text: Str['k], tag_start: usize, namespace: Str['k])
     -> Result[bool, Error] {
-    let attribute = if namespace.is_empty() { Str::from_static(&mut cx, "xmlns") }
+    let attribute = if namespace.is_empty() { Str::from_static(&cx, "xmlns") }
         else { Buffer!::new().write_static("xmlns:").write(&cx, namespace).save(&mut cx) };
     match named_attribute(&mut cx, text, tag_start, attribute)? {
         Some(found) => Result::Ok.(found.value.is(&cx, "http://www.w3.org/2005/Atom")),
@@ -480,17 +480,17 @@ fn locations(&mut cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k
     let mut i = 0usize;
     if text.len() >= 3usize && byte(&mut cx, text, 0usize) == 239u8
         && byte(&mut cx, text, 1usize) == 187u8 && byte(&mut cx, text, 2usize) == 191u8 { i = 3usize; }
-    if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<?xml"))
+    if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<?xml"))
         && space(byte(&mut cx, text, i + 5usize)) { i = declaration(&mut cx, text, i)?; }
     let mut active = false;
     let mut root_seen = false;
     let mut sitemap = false;
     let mut atom = false;
     let mut rss = false;
-    let mut namespace = Str::from_static(&mut cx, "");
+    let mut namespace = Str::from_static(&cx, "");
     let open = ArenaVec::new(&mut cx);
     let base_stack = ArenaVec::new(&mut cx);
-    let mut active_tag = Str::from_static(&mut cx, "");
+    let mut active_tag = Str::from_static(&cx, "");
     let mut depth = 0usize;
     let mut parts = ArenaVec::new(&mut cx);
     let mut offset = 0usize;
@@ -518,9 +518,9 @@ fn locations(&mut cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k
                     parts.push(&mut cx, text.slice(start, i));
                 }
             }
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<!--")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<!--")) {
             i = comment(&mut cx, text, i)?;
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<![CDATA[")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<![CDATA[")) {
             let next = cdata(&mut cx, text, i)?;
             if active && depth == 0usize {
                 if !have_offset {
@@ -531,9 +531,9 @@ fn locations(&mut cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k
                 parts.push(&mut cx, text.slice(i + 9usize, next - 3usize));
             }
             i = next;
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "<?")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<?")) {
             i = processing_instruction(&mut cx, text, i)?;
-        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&mut cx, "</")) {
+        } else if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "</")) {
             let (tag, next) = end_tag(&mut cx, text, i)?;
             if active {
                 if depth == 0usize && tag.eq(&cx, active_tag) {
@@ -572,7 +572,7 @@ fn locations(&mut cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k
             if atom && xml_name(&mut cx, tag, namespace, "link") &&
                 ((open.len(&cx) == 1usize && xml_name(&mut cx, open.at(&cx, 0usize), namespace, "feed")) ||
                  (open.len(&cx) == 2usize && xml_name(&mut cx, open.at(&cx, 1usize), namespace, "entry"))) {
-                match named_attribute(&mut cx, text, i, Str::from_static(&mut cx, "href"))? {
+                match named_attribute(&mut cx, text, i, Str::from_static(&cx, "href"))? {
                     Some(location) => {
                         let bases = ArenaVec::new(&mut cx);
                         let mut j = 0usize;
@@ -583,7 +583,7 @@ fn locations(&mut cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k
                             }
                             j = j + 1usize;
                         }
-                        match named_attribute(&mut cx, text, i, Str::from_static(&mut cx, "xml:base"))? {
+                        match named_attribute(&mut cx, text, i, Str::from_static(&cx, "xml:base"))? {
                             Some(base) => bases.push(&mut cx, base.value),
                             None => (),
                         }
@@ -613,7 +613,7 @@ fn locations(&mut cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k
             if !empty {
                 open.push(&mut cx, tag);
                 if atom {
-                    let base = match named_attribute(&mut cx, text, i, Str::from_static(&mut cx, "xml:base"))? {
+                    let base = match named_attribute(&mut cx, text, i, Str::from_static(&cx, "xml:base"))? {
                         Some(found) => Option::Some.(found.value),
                         None => Option::None,
                     };

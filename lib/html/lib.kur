@@ -49,7 +49,7 @@ struct Group {
 }
 
 forall 'k.
-fn lit(&mut cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&mut cx, text) }
+fn lit(&mut cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&cx, text) }
 
 forall 'k.
 fn byte(&mut cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx, i) }
@@ -97,7 +97,7 @@ fn parse_page(&mut cx: Domain!['k], source: Str['k], url: Str['k]) -> Result[Pag
                 return Result::Err.(lit(&mut cx, "front matter delimiter must end its line"));
             }
             match parse(&mut cx, source.slice(4usize, end)) {
-                Err(e) => Result::Err.(Str::from_static(&mut cx, e.message)),
+                Err(e) => Result::Err.(Str::from_static(&cx, e.message)),
                 Ok(data) => {
                     let start = if after < source.len() { after + 1usize } else { after };
                     let (line, column) = position(&mut cx, source, start, 1usize, 1usize);
@@ -453,7 +453,7 @@ fn json_value(&mut cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: u
                 }
                 i = i + 1usize;
             }
-            keys.sort_by(&mut cx, |&mut cx, a, b| a.cmp(&cx, b));
+            keys.sort_by(&mut cx, |&cx, a, b| a.cmp(&cx, b));
             let mut out = out.write_byte(b'{');
             i = 0usize;
             while i < keys.len(&cx) {

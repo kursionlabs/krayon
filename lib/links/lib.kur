@@ -69,7 +69,7 @@ exposed struct LinkTarget {
 }
 
 forall 'k.
-fn lit(&mut cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&mut cx, text) }
+fn lit(&mut cx: Domain!['k], text: Str['static]) -> Str['k] { Str::from_static(&cx, text) }
 
 forall 'k.
 fn at(&mut cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx, i) }

@@ -83,7 +83,7 @@ fn string(&mut cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Er
             }
         } else {
             if c >= 128u8 {
-                match decode(&cx, text, i) {
+                match text.view(&cx, |&bytes| decode(&bytes, i)) {
                     Some(pair) => { let (code, next) = pair; i = next; },
                     None => return Result::Err.(fail(i, "invalid UTF-8 in string")),
                 }
@@ -123,7 +123,7 @@ fn number(&mut cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Er
 
 forall 'k.
 fn keyword(&mut cx: Domain!['k], text: Str['k], start: usize, expected: Str['static]) -> Result[usize, Error] {
-    let expected = Str::from_static(&mut cx, expected);
+    let expected = Str::from_static(&cx, expected);
     let len = expected.len();
     if start + len > text.len() { return Result::Err.(fail(start, "invalid JSON value")); }
     let mut i = 0usize;

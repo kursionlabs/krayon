@@ -100,7 +100,7 @@ struct PaginationPattern {
 }
 
 forall 'k.
-fn lit(&mut cx: Domain!['k], s: Str['static]) -> Str['k] { Str::from_static(&mut cx, s) }
+fn lit(&mut cx: Domain!['k], s: Str['static]) -> Str['k] { Str::from_static(&cx, s) }
 
 // A standalone marker outside a fenced block splits the rendered excerpt.
 forall 'k.
@@ -1143,7 +1143,7 @@ fn strip_source_markers(&mut cx: Domain!['k], html: Str['k], body_len: usize)
             let marker = if end > digits_start && html.slice(end, html.len()).starts_with(&cx, lit(&mut cx, "-->"))
                 && (tag.starts_with(&cx, lit(&mut cx, "<a "))
                     || tag.starts_with(&cx, lit(&mut cx, "<img ")) || heading) {
-                parse_usize(&cx, html.slice(digits_start, end))
+                html.slice(digits_start, end).view(&cx, |&bytes| parse_usize(&bytes))
             } else { Option::None };
             match marker {
                 Some(number) => if number < body_len {
@@ -1600,7 +1600,7 @@ fn stream_copy_hashed(&mut cx: Domain!['k], source: Str['k], destination: Str['k
         if count == 0usize { going = false; }
         else {
             let mut exists 'b. (tag, bytes, restore) = chunk.open();
-            hash = hash_bytes(&mut cx, hash, &tag, bytes);
+            hash = hash_bytes(&mut cx, hash, &tag, bytes.as_str());
             output = output.write(&tag, bytes.as_str());
             hashed = hashed.write(&tag, bytes.as_str());
             chunk = restore.restore(tag).clear();
@@ -1970,7 +1970,7 @@ fn prepare_sources(&mut cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!
 
 forall 'k.
 fn publish_pages(&mut cx: Domain!['k], build: Build['k]) -> () {
-    build.pages.sort_by(&mut cx, |&mut cx, a, b| a.page.url.cmp(&cx, b.page.url));
+    build.pages.sort_by(&mut cx, |&cx, a, b| a.page.url.cmp(&cx, b.page.url));
     let all = ArenaVec::new(&mut cx);
     let mut i = 0usize;
     while i < build.pages.len(&cx) {
@@ -2297,7 +2297,7 @@ fn route_listing_source(&mut cx: Domain!['k], root: Str['k], config: Config['k],
     let site_data = read_site_data(&mut cx, source, config)?;
     let build = new_build(&mut cx, root, config, source, output, include_drafts, site_data);
     discover_site(&mut cx, build)?;
-    build.redirects.sort_by(&mut cx, |&mut cx, a, b| a.url.cmp(&cx, b.url));
+    build.redirects.sort_by(&mut cx, |&cx, a, b| a.url.cmp(&cx, b.url));
     let mut listing = if json { Buffer!::new().write_static("{\"pages\":[") } else { Buffer!::new() };
     let mut i = 0usize;
     while i < build.pages.len(&cx) {
@@ -2344,7 +2344,7 @@ fn route_listing_source(&mut cx: Domain!['k], root: Str['k], config: Config['k],
         }
         i = i + 1usize;
     }
-    assets.sort_by(&mut cx, |&mut cx, a, b| a.cmp(&cx, b));
+    assets.sort_by(&mut cx, |&cx, a, b| a.cmp(&cx, b));
     i = 0usize;
     let mut asset_count = 0usize;
     while i < assets.len(&cx) {

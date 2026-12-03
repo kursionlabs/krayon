@@ -8,42 +8,42 @@ use shim::path::{basename, join, parent};
 
 forall 'k.
 fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
-    let slash = Str::from_static(&mut cx, "/");
-    let absolute_file = Str::from_static(&mut cx, "/file");
-    let relative_file = Str::from_static(&mut cx, "file");
+    let slash = Str::from_static(&cx, "/");
+    let absolute_file = Str::from_static(&cx, "/file");
+    let relative_file = Str::from_static(&cx, "file");
     if !parent(&mut cx, slash).is(&cx, "/") || !basename(&mut cx, slash).is_empty()
         || !parent(&mut cx, absolute_file).is(&cx, "/") || !basename(&mut cx, absolute_file).is(&cx, "file")
         || !parent(&mut cx, relative_file).is_empty() || !basename(&mut cx, relative_file).is(&cx, "file")
-        || !parent(&mut cx, Str::from_static(&mut cx, "dir/")).is(&cx, "dir")
-        || !basename(&mut cx, Str::from_static(&mut cx, "dir/")).is_empty() {
+        || !parent(&mut cx, Str::from_static(&cx, "dir/")).is(&cx, "dir")
+        || !basename(&mut cx, Str::from_static(&cx, "dir/")).is_empty() {
         return 2i32;
     }
-    if !join(&mut cx, Str::from_static(&mut cx, "a/"), Str::from_static(&mut cx, "b")).is(&cx, "a/b") {
+    if !join(&mut cx, Str::from_static(&cx, "a/"), Str::from_static(&cx, "b")).is(&cx, "a/b") {
         return 3i32;
     }
-    if !join(&mut cx, Str::from_static(&mut cx, "a"), Str::from_static(&mut cx, "/b")).is(&cx, "/b")
-        || !join(&mut cx, Str::from_static(&mut cx, "/"), Str::from_static(&mut cx, "/b")).is(&cx, "/b")
-        || !join(&mut cx, Str::from_static(&mut cx, "a"), Str::from_static(&mut cx, "")).is(&cx, "a")
-        || !join(&mut cx, Str::from_static(&mut cx, ""), Str::from_static(&mut cx, "b")).is(&cx, "b") {
+    if !join(&mut cx, Str::from_static(&cx, "a"), Str::from_static(&cx, "/b")).is(&cx, "/b")
+        || !join(&mut cx, Str::from_static(&cx, "/"), Str::from_static(&cx, "/b")).is(&cx, "/b")
+        || !join(&mut cx, Str::from_static(&cx, "a"), Str::from_static(&cx, "")).is(&cx, "a")
+        || !join(&mut cx, Str::from_static(&cx, ""), Str::from_static(&cx, "b")).is(&cx, "b") {
         return 12i32;
     }
-    let nested = join(&mut cx, root, Str::from_static(&mut cx, "nested/one/two"));
+    let nested = join(&mut cx, root, Str::from_static(&cx, "nested/one/two"));
     if !create_dir_all(&mut cx, nested).is_ok() || !create_dir_all(&mut cx, nested).is_ok() { return 4i32; }
-    let through_link = join(&mut cx, root, Str::from_static(&mut cx, "link/child"));
+    let through_link = join(&mut cx, root, Str::from_static(&cx, "link/child"));
     if !create_dir_all(&mut cx, through_link).is_ok() { return 5i32; }
-    let through_file = join(&mut cx, root, Str::from_static(&mut cx, "file/child"));
+    let through_file = join(&mut cx, root, Str::from_static(&cx, "file/child"));
     match create_dir_all(&mut cx, through_file) {
         Result::Ok(nothing) => return 6i32,
         Result::Err(failure) => {
             let { path, kind } = failure;
-            if !path.eq(&cx, join(&mut cx, root, Str::from_static(&mut cx, "file"))) { return 7i32; }
+            if !path.eq(&cx, join(&mut cx, root, Str::from_static(&cx, "file"))) { return 7i32; }
             match kind {
                 CreateDirErrorKind::NotDirectory => (),
                 _ => return 8i32,
             }
         },
     }
-    let file_link = join(&mut cx, root, Str::from_static(&mut cx, "file-link"));
+    let file_link = join(&mut cx, root, Str::from_static(&cx, "file-link"));
     match create_dir_all(&mut cx, file_link) {
         Result::Ok(nothing) => return 9i32,
         Result::Err(failure) => match failure.kind {
@@ -51,7 +51,7 @@ fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
             _ => return 10i32,
         },
     }
-    if !create_dir_all(&mut cx, Str::from_static(&mut cx, "")).is_ok() { return 11i32; }
+    if !create_dir_all(&mut cx, Str::from_static(&cx, "")).is_ok() { return 11i32; }
     0i32
 }
 
@@ -59,7 +59,7 @@ fn main(args: Args) -> i32 {
     let exists 'k. cx = Domain!::new(hash_seed());
     let mut cx = cx;
     let code = match args.bytes(1usize) {
-        Option::Some(bytes) => check(&mut cx, Str::from_static(&mut cx, bytes)),
+        Option::Some(bytes) => check(&mut cx, Str::from_static(&cx, bytes)),
         Option::None => 1i32,
     };
     cx.dispose();
