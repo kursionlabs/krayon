@@ -3,7 +3,7 @@ use std::fmt::Write;
 use package::preview;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
-use std::io::{eprint, print};
+use std::io::{eprint, stderr, stdout};
 use std::option::{Option, Result};
 use std::parse::parse_u64;
 use std::process::{Args, hash_seed};
@@ -12,10 +12,10 @@ use site::{build_with_drafts, build_with_overlay, check_with_drafts, check_with_
     routes_with_drafts, routes_with_overlay, routes_json_with_drafts, routes_json_with_overlay};
 
 fn usage() -> () {
-    eprint(Buffer!::new().write_static("usage: krayon <build|check|routes> [SITE_ROOT] [--drafts] [--overlay DIR]\n")
+    stderr().write_static("usage: krayon <build|check|routes> [SITE_ROOT] [--drafts] [--overlay DIR]\n")
         .write_static("       krayon routes [SITE_ROOT] [--drafts] [--json] [--overlay DIR]\n")
         .write_static("       krayon preview [SITE_ROOT] [--drafts] [--overlay DIR] [--port PORT]\n")
-        .write_static("       krayon init [DIR]\n"));
+        .write_static("       krayon init [DIR]\n").dispose();
 }
 
 fn main(args: Args) -> i32 {
@@ -57,11 +57,11 @@ fn main(args: Args) -> i32 {
         let result = init(&mut cx, root);
         cx.dispose();
         return match result {
-            Ok(nothing) => match print(Buffer!::new().write_static("Krayon site created\n")) {
+            Ok(nothing) => match stdout().write_static("Krayon site created\n").dispose() {
                 Ok(nothing) => 0i32,
                 Err(e) => 1i32,
             },
-            Err(message) => { eprint(message); 1i32 },
+            Err(message) => { stderr().put(message).dispose(); 1i32 },
         };
     }
     let mut have_root = false;
@@ -83,7 +83,7 @@ fn main(args: Args) -> i32 {
             let value = Str::from_static(&cx, args.bytes(i).unwrap_or(""));
             let number = value.view(&cx, |&bytes| parse_u64(&bytes)).unwrap_or(u64::MAX);
             if number > u16::MAX as u64 {
-                eprint(f"krayon: --port expects a number from 0 to 65535\n");
+                eprint("krayon: --port expects a number from 0 to 65535\n");
                 cx.dispose();
                 return 2;
             }
@@ -125,11 +125,11 @@ fn main(args: Args) -> i32 {
             else { routes_with_drafts(&mut cx, root, include_drafts) };
         cx.dispose();
         return match result {
-            Ok(listing) => match print(listing) {
+            Ok(listing) => match stdout().put(listing).dispose() {
                 Ok(nothing) => 0i32,
-                Err(e) => { eprint(Buffer!::new().write_static("krayon: cannot write routes\n")); 1i32 },
+                Err(e) => { eprint("krayon: cannot write routes\n"); 1i32 },
             },
-            Err(message) => { eprint(message); 1i32 },
+            Err(message) => { stderr().put(message).dispose(); 1i32 },
         };
     }
     let result = if command.is(&cx, "preview") {
@@ -143,6 +143,6 @@ fn main(args: Args) -> i32 {
     cx.dispose();
     match result {
         Ok(nothing) => 0i32,
-        Err(message) => { eprint(message); 1i32 },
+        Err(message) => { stderr().put(message).dispose(); 1i32 },
     }
 }

@@ -6,7 +6,7 @@ use site::{build_preview, clean_after_error, real_path, remove_tree};
 use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::env::variable;
-use std::io::print;
+use std::io::stdout;
 use std::option::{Option, Result};
 use std::ptr::is_null;
 use std::str::Str;
@@ -49,7 +49,7 @@ fn run_server(&mut cx: Domain!['k], server: Server!, temporary: Str['k],
     let port = &mut server.port();
     let announcement = Buffer!::new().write_static("Preview at http://127.0.0.1:")
         .put(port as u64).write(&cx, base).write_static("/\n");
-    if !print(announcement).is_ok() {
+    if !stdout().put(announcement).dispose().is_ok() {
         server.stop();
         return Result::Err.(f"krayon: cannot write preview URL\n");
     }
