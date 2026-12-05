@@ -5,7 +5,7 @@ use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::io::{eprint, stderr, stdout};
 use std::option::{Option, Result};
-use std::parse::parse_u64;
+use std::parse::parse_all;
 use std::process::{Args, hash_seed};
 use std::str::Str;
 use site::{build_with_drafts, build_with_overlay, check_with_drafts, check_with_overlay, init,
@@ -81,7 +81,7 @@ fn main(args: Args) -> i32 {
         else if argument.is(&cx, "--port") && command.is(&cx, "preview") && port.is_none() {
             i = i + 1;
             let value = Str::from_static(&cx, args.bytes(i).unwrap_or(""));
-            let number = value.view(&cx, |&bytes| parse_u64(&bytes)).unwrap_or(u64::MAX);
+            let number = parse_all(&cx, value).unwrap_or(u64::MAX);
             if number > u16::MAX as u64 {
                 eprint("krayon: --port expects a number from 0 to 65535\n");
                 cx.dispose();
