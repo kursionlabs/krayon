@@ -1,7 +1,9 @@
 //! Builds a private local preview and serves it until the listener joins.
 use std::dispose::Dispose;
 use std::fmt::Write;
-use server::{Server!, static_files};
+use async::{Runner!, with_runner};
+use httpd::{serve_until_terminated, static_files};
+use socket::Listener!;
 use site::{build_preview, clean_after_error, real_path, remove_tree};
 use std::arena::Domain!;
 use std::buffer::Buffer!;
@@ -35,46 +37,54 @@ fn workspace(&mut cx: Domain!['k]) -> Result[Str['k], Buffer!] {
     Result::Ok.(template.truncate(len).save(&mut cx))
 }
 
-forall 'k.
-fn run_server(&mut cx: Domain!['k], server: Server!, temporary: Str['k],
-    base: Str['k]) -> Result[(), Buffer!] {
-    let mut server = server;
-    let mut directory = Buffer!::new().write(&cx, temporary).write_static("/site").write_byte(0);
+/// Serves the current directory. Runs inside the runner, so it cannot borrow the
+/// arena; the caller prepares the owned buffers it needs.
+fn run_server(&mut runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
+    let mut directory = directory;
+    let mut suffix = suffix;
+    let mut listener = match Listener!::open(&mut runner, port) {
+        Ok(listener) => listener,
+        Err(code) => {
+            directory.dispose();
+            suffix.dispose();
+            return Result::Err.(f"krayon: cannot bind preview on port {port} (libuv error {code})\n");
+        },
+    };
     let status = unsafe uv_chdir(unsafe &directory.as_ptr());
     directory.dispose();
     if status < 0 {
-        server.stop();
+        suffix.dispose();
+        listener.close();
         return Result::Err.(f"krayon: cannot enter preview output (libuv error {status})\n");
     }
-    let port = &mut server.port();
-    let announcement = Buffer!::new().write_static("Preview at http://127.0.0.1:")
-        .put(port as u64).write(&cx, base).write_static("/\n");
+    let port = &mut listener.port();
+    let suffix_len = &suffix.len();
+    let announcement = unsafe Buffer!::new().write_static("Preview at http://127.0.0.1:")
+        .put(port as u64).write_raw(unsafe &suffix.as_ptr(), suffix_len);
+    suffix.dispose();
     if !stdout().put(announcement).dispose().is_ok() {
-        server.stop();
+        listener.close();
         return Result::Err.(f"krayon: cannot write preview URL\n");
     }
-    match server.run() {
-        Ok(nothing) => Result::Ok.(()),
-        Err(code) => Result::Err.(f"krayon: preview stopped (libuv error {code})\n"),
-    }
+    serve_until_terminated(&mut runner, listener,
+        |&mut lane, &mut request| static_files::serve_from_cwd(&mut lane, &mut request));
+    Result::Ok.(())
 }
 
 forall 'k.
 fn serve(&mut cx: Domain!['k], root: Str['k], include_drafts: bool,
     overlay: Option[Str['k]], port: u16) -> Result[(), Buffer!] {
-    // Bind first so Kable can receive shutdown signals during the build.
-    let server = match Server!::bind(port, static_files::serve_from_cwd) {
-        Ok(server) => server,
-        Err(code) => return Result::Err.(f"krayon: cannot bind preview on port {port} (libuv error {code})\n"),
-    };
     let temporary = match workspace(&mut cx) {
         Ok(path) => path,
-        Err(message) => { server.stop(); return Result::Err.(message); },
+        Err(message) => return Result::Err.(message),
     };
-    let result = match build_preview(&mut cx, root, temporary, overlay, include_drafts) {
-        Ok(base) => run_server(&mut cx, server, temporary, base),
-        Err(message) => { server.stop(); Result::Err.(message) },
+    let base = match build_preview(&mut cx, root, temporary, overlay, include_drafts) {
+        Ok(base) => base,
+        Err(message) => return Result::Err.(clean_after_error(&mut cx, temporary, message)),
     };
+    let directory = Buffer!::new().write(&cx, temporary).write_static("/site").write_byte(0);
+    let suffix = Buffer!::new().write(&cx, base).write_static("/\n");
+    let result = with_runner(|&mut runner| run_server(&mut runner, port, directory, suffix));
     match result {
         Ok(nothing) => remove_tree(&mut cx, temporary),
         Err(message) => Result::Err.(clean_after_error(&mut cx, temporary, message)),

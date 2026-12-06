@@ -10,5 +10,14 @@ path="../../kursal/lib/std"
 [dependencies.site]
 path="../lib/site"
 
-[dependencies.server]
-path="../../kable/lib/server"
+[dependencies.task]
+path="../../kable/lib/task"
+
+[dependencies.async]
+path="../../kable/lib/async"
+
+[dependencies.socket]
+path="../../kable/lib/socket"
+
+[dependencies.httpd]
+path="../../kable/lib/httpd"
