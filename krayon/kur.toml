@@ -10,17 +10,17 @@ path="../../kursal/lib/std"
 [dependencies.site]
 path="../lib/site"
 
-[dependencies.task]
-path="../../kable/lib/task"
+[dependencies.runtime]
+path="../../kable/lib/runtime"
 
-[dependencies.async]
-path="../../kable/lib/async"
+[dependencies.tcp]
+path="../../kable/lib/tcp"
 
-[dependencies.socket]
-path="../../kable/lib/socket"
+[dependencies.uvio]
+path="../../kable/lib/uvio"
+
+[dependencies.fiber]
+path="../../kable/lib/fiber"
 
 [dependencies.httpd]
 path="../../kable/lib/httpd"
-
-[dependencies.uv]
-path="../../kable/lib/uv"

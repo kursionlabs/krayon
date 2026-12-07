@@ -237,7 +237,7 @@ fn digest_file(&mut cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error] {
         else {
             let mut exists 'b. (tag, bytes, restore) = chunk.open();
             hash = hash_bytes(&mut cx, hash, &tag, bytes.as_str());
-            chunk = restore.restore(tag).clear();
+            chunk = restore.discharge(tag).clear();
             if count < 65536usize { going = false; }
         }
     }

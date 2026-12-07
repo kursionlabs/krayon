@@ -1,10 +1,10 @@
 //! Builds a private local preview and serves it until the listener joins.
 use std::dispose::Dispose;
 use std::fmt::Write;
-use uv::Uv;
-use async::{Runner!, with_runner};
+use uvio::Uvio;
+use runtime::{Runner!, run, with_runner};
 use httpd::{serve_until_terminated, static_files};
-use socket::Listener!;
+use tcp::{close_listener, listen};
 use site::{build_preview, clean_after_error, real_path, remove_tree};
 use std::arena::Domain!;
 use std::buffer::Buffer!;
@@ -40,11 +40,11 @@ fn workspace(&mut cx: Domain!['k]) -> Result[Str['k], Buffer!] {
 
 /// Serves the current directory. Runs inside the runner, so it cannot borrow the
 /// arena; the caller prepares the owned buffers it needs.
-fn run_server(&mut runner: Runner![Uv], port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
+fn run_server(&mut runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
     let mut directory = directory;
     let mut suffix = suffix;
-    let mut listener = match Listener!::open(&mut runner, port) {
-        Ok(listener) => listener,
+    let (listener, port) = match run(&mut runner, listen(port)) {
+        Ok(opened) => opened,
         Err(code) => {
             directory.dispose();
             suffix.dispose();
@@ -55,16 +55,15 @@ fn run_server(&mut runner: Runner![Uv], port: u16, directory: Buffer!, suffix: B
     directory.dispose();
     if status < 0 {
         suffix.dispose();
-        listener.close();
+        run(&mut runner, close_listener(listener));
         return Result::Err.(f"krayon: cannot enter preview output (libuv error {status})\n");
     }
-    let port = &mut listener.port();
     let suffix_len = &suffix.len();
     let announcement = unsafe Buffer!::new().write_static("Preview at http://127.0.0.1:")
         .put(port as u64).write_raw(unsafe &suffix.as_ptr(), suffix_len);
     suffix.dispose();
     if !stdout().put(announcement).dispose().is_ok() {
-        listener.close();
+        run(&mut runner, close_listener(listener));
         return Result::Err.(f"krayon: cannot write preview URL\n");
     }
     serve_until_terminated(&mut runner, listener,
@@ -85,7 +84,7 @@ fn serve(&mut cx: Domain!['k], root: Str['k], include_drafts: bool,
     };
     let directory = Buffer!::new().write(&cx, temporary).write_static("/site").write_byte(0);
     let suffix = Buffer!::new().write(&cx, base).write_static("/\n");
-    let result = with_runner(Uv::new(), |&mut runner| run_server(&mut runner, port, directory, suffix));
+    let result = with_runner(Uvio::new(), |&mut runner| run_server(&mut runner, port, directory, suffix));
     match result {
         Ok(nothing) => remove_tree(&mut cx, temporary),
         Err(message) => Result::Err.(clean_after_error(&mut cx, temporary, message)),
