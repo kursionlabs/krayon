@@ -43,7 +43,7 @@ fn workspace(&mut cx: Domain!['k]) -> Result[Str['k], Buffer!] {
 fn run_server(&mut runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
     let mut directory = directory;
     let mut suffix = suffix;
-    let (listener, port) = match run(&mut runner, listen(port)) {
+    let (listener, port) = match run(&mut runner, listen(port)).result() {
         Ok(opened) => opened,
         Err(code) => {
             directory.dispose();
