@@ -21,3 +21,6 @@ path="../../kable/lib/socket"
 
 [dependencies.httpd]
 path="../../kable/lib/httpd"
+
+[dependencies.uv]
+path="../../kable/lib/uv"

@@ -1,6 +1,7 @@
 //! Builds a private local preview and serves it until the listener joins.
 use std::dispose::Dispose;
 use std::fmt::Write;
+use uv::Uv;
 use async::{Runner!, with_runner};
 use httpd::{serve_until_terminated, static_files};
 use socket::Listener!;
@@ -39,7 +40,7 @@ fn workspace(&mut cx: Domain!['k]) -> Result[Str['k], Buffer!] {
 
 /// Serves the current directory. Runs inside the runner, so it cannot borrow the
 /// arena; the caller prepares the owned buffers it needs.
-fn run_server(&mut runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
+fn run_server(&mut runner: Runner![Uv], port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
     let mut directory = directory;
     let mut suffix = suffix;
     let mut listener = match Listener!::open(&mut runner, port) {
@@ -84,7 +85,7 @@ fn serve(&mut cx: Domain!['k], root: Str['k], include_drafts: bool,
     };
     let directory = Buffer!::new().write(&cx, temporary).write_static("/site").write_byte(0);
     let suffix = Buffer!::new().write(&cx, base).write_static("/\n");
-    let result = with_runner(|&mut runner| run_server(&mut runner, port, directory, suffix));
+    let result = with_runner(Uv::new(), |&mut runner| run_server(&mut runner, port, directory, suffix));
     match result {
         Ok(nothing) => remove_tree(&mut cx, temporary),
         Err(message) => Result::Err.(clean_after_error(&mut cx, temporary, message)),
