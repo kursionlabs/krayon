@@ -45,6 +45,8 @@ fn keyword(&cx: Domain!['k], word: Str['k]) -> bool {
         || word.is(&cx, "match") || word.is(&cx, "while") || word.is(&cx, "let")
         || word.is(&cx, "mut") || word.is(&cx, "true") || word.is(&cx, "false")
         || word.is(&cx, "as") || word.is(&cx, "in")
+        || word.is(&cx, "type") || word.is(&cx, "premise")
+        || word.is(&cx, "break") || word.is(&cx, "continue")
 }
 
 forall 'k.
