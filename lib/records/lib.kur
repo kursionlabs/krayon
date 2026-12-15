@@ -178,7 +178,7 @@ fn sort_records(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: 
         entries.push(&mut cx, Entry.{ value, key: sort_key, index: i });
         i = i + 1usize;
     }
-    entries.sort_by(&mut cx, |&cx, a, b| {
+    entries.sort_by(&mut cx, &|&cx, a, b| {
         let order = compare(&cx, a.key, b.key);
         let order = if descending { order.reverse() } else { order };
         if order.is_eq() { numeric_order(a.index < b.index, a.index == b.index) } else { order }

@@ -453,7 +453,7 @@ fn json_value(&mut cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: u
                 }
                 i = i + 1usize;
             }
-            keys.sort_by(&mut cx, |&cx, a, b| a.cmp(&cx, b));
+            keys.sort_by(&mut cx, &|&cx, a, b| a.cmp(&cx, b));
             let mut out = out.write_byte(b'{');
             i = 0usize;
             while i < keys.len(&cx) {

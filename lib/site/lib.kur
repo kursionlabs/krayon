@@ -1970,7 +1970,7 @@ fn prepare_sources(&mut cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!
 
 forall 'k.
 fn publish_pages(&mut cx: Domain!['k], build: Build['k]) -> () {
-    build.pages.sort_by(&mut cx, |&cx, a, b| a.page.url.cmp(&cx, b.page.url));
+    build.pages.sort_by(&mut cx, &|&cx, a, b| a.page.url.cmp(&cx, b.page.url));
     let all = ArenaVec::new(&mut cx);
     let mut i = 0usize;
     while i < build.pages.len(&cx) {
@@ -2297,7 +2297,7 @@ fn route_listing_source(&mut cx: Domain!['k], root: Str['k], config: Config['k],
     let site_data = read_site_data(&mut cx, source, config)?;
     let build = new_build(&mut cx, root, config, source, output, include_drafts, site_data);
     discover_site(&mut cx, build)?;
-    build.redirects.sort_by(&mut cx, |&cx, a, b| a.url.cmp(&cx, b.url));
+    build.redirects.sort_by(&mut cx, &|&cx, a, b| a.url.cmp(&cx, b.url));
     let mut listing = if json { Buffer!::new().write_static("{\"pages\":[") } else { Buffer!::new() };
     let mut i = 0usize;
     while i < build.pages.len(&cx) {
@@ -2344,7 +2344,7 @@ fn route_listing_source(&mut cx: Domain!['k], root: Str['k], config: Config['k],
         }
         i = i + 1usize;
     }
-    assets.sort_by(&mut cx, |&cx, a, b| a.cmp(&cx, b));
+    assets.sort_by(&mut cx, &|&cx, a, b| a.cmp(&cx, b));
     i = 0usize;
     let mut asset_count = 0usize;
     while i < assets.len(&cx) {
