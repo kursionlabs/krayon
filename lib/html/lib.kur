@@ -554,12 +554,12 @@ forall 'k.
 fn include_source(&mut cx: Domain!['k], root: Str['k], name: Str['k]) -> Result[Str['k], Str['k]] {
     let base = match canonicalize(&cx, root) {
         Ok(path) => path.save(&mut cx),
-        Err(e) => return Result::Err.(include_error(&mut cx, name, "cannot resolve layouts directory")),
+        Err(e) => { e.dispose(); return Result::Err.(include_error(&mut cx, name, "cannot resolve layouts directory")); },
     };
     let requested = Buffer!::new().write(&cx, root).write_static("/").write(&cx, name).save(&mut cx);
     let actual = match canonicalize(&cx, requested) {
         Ok(path) => path.save(&mut cx),
-        Err(e) => return Result::Err.(include_error(&mut cx, name, "cannot read file")),
+        Err(e) => { e.dispose(); return Result::Err.(include_error(&mut cx, name, "cannot read file")); },
     };
     let prefix = Buffer!::new().write(&cx, base).write_static("/").save(&mut cx);
     if !actual.starts_with(&cx, prefix) {
@@ -567,7 +567,7 @@ fn include_source(&mut cx: Domain!['k], root: Str['k], name: Str['k]) -> Result[
     }
     match read_to_arena(&mut cx, actual) {
         Ok(source) => Result::Ok.(source),
-        Err(e) => Result::Err.(include_error(&mut cx, name, "cannot read file")),
+        Err(e) => { e.dispose(); Result::Err.(include_error(&mut cx, name, "cannot read file")) },
     }
 }
 

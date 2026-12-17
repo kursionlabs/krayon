@@ -62,7 +62,11 @@ fn run_server(&mut runner: Runner!, port: u16, directory: Buffer!, suffix: Buffe
     let announcement = unsafe Buffer!::new().write_static("Preview at http://127.0.0.1:")
         .put(port as u64).write_raw(unsafe &suffix.as_ptr(), suffix_len);
     suffix.dispose();
-    if !stdout().put(announcement).dispose().is_ok() {
+    let wrote = match stdout().put(announcement).dispose() {
+        Ok(done) => true,
+        Err(e) => { e.dispose(); false },
+    };
+    if !wrote {
         run(&mut runner, close_listener(listener));
         return Result::Err.(f"krayon: cannot write preview URL\n");
     }

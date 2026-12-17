@@ -3,7 +3,7 @@ use std::fmt::Write;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::collections::arena_vec::ArenaVec;
-use std::io::{Error, File!};
+use std::io::{Error!, File!};
 use std::option::{Option, Result};
 use std::str::Str;
 use std::cap::Read;
@@ -217,7 +217,7 @@ fn digest_hex(&mut cx: Domain!['k], contents: Str['k]) -> Str['k] {
 
 // Reads a regular file in bounded chunks and hashes exactly the bytes read.
 forall 'k.
-fn digest_file(&mut cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error] {
+fn digest_file(&mut cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error!] {
     let opened = File!::open_read(&cx, path)?;
     let mut opened = opened.input();
     let mut chunk = Buffer!::with_capacity(65536usize);
@@ -229,7 +229,7 @@ fn digest_file(&mut cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error] {
             Err(e) => {
                 chunk.dispose();
                 let closed = opened.finish();
-                match closed { Ok(rest) => rest.dispose(), Err(e) => (), }
+                match closed { Ok(rest) => rest.dispose(), Err(later) => later.dispose(), }
                 return Result::Err.(e);
             },
         };

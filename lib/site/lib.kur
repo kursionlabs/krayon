@@ -5,7 +5,7 @@ use std::buffer::Buffer!;
 use std::collections::arena_map::ArenaMap;
 use std::collections::arena_vec::ArenaVec;
 use std::fs::{FileKind, canonicalize, metadata, path_exists, read_dir, read_to_arena, mkdir, remove, rename, write};
-use std::io::{File!, Input!, Error};
+use std::io::{File!, Input!, Error!};
 use std::option::{Option, Result};
 use std::parse::parse_all;
 use std::str::Str;
@@ -21,7 +21,7 @@ use records::{filter_contains, filter_records, scalar, sort_records};
 use url::{prefix, valid_origin};
 use sha256::{digest_hex, digest_file, new_hash, hash_bytes, finish_hash};
 use shim::path::{join, parent, basename};
-use shim::fs::{CreateDirErrorKind, create_dir_all};
+use shim::fs::{CreateDirErrorKind!, create_dir_all};
 
 extern "C" fn getpid() -> i32;
 
@@ -164,7 +164,7 @@ forall 'k.
 fn exists_path(&mut cx: Domain!['k], file: Str['k]) -> Result[bool, Buffer!] {
     match path_exists(&cx, file) {
         Ok(found) => Result::Ok.(found),
-        Err(e) => Result::Err.(report(&mut cx, "cannot stat", file)),
+        Err(e) => { e.dispose(); Result::Err.(report(&mut cx, "cannot stat", file)) },
     }
 }
 
@@ -172,7 +172,7 @@ forall 'k.
 fn load(&mut cx: Domain!['k], file: Str['k]) -> Result[Str['k], Buffer!] {
     match read_to_arena(&mut cx, file) {
         Ok(text) => Result::Ok.(text),
-        Err(e) => Result::Err.(report(&mut cx, "cannot read", file)),
+        Err(e) => { e.dispose(); Result::Err.(report(&mut cx, "cannot read", file)) },
     }
 }
 
@@ -183,9 +183,9 @@ fn ensure_dir(&mut cx: Domain!['k], directory: Str['k]) -> Result[(), Buffer!] {
         Err(failure) => {
             let { path, kind } = failure;
             let action = match kind {
-                CreateDirErrorKind::NotDirectory => "expected directory",
-                CreateDirErrorKind::Stat(e) => "cannot stat",
-                CreateDirErrorKind::Create(e) => "cannot create directory",
+                CreateDirErrorKind!::NotDirectory => "expected directory",
+                CreateDirErrorKind!::Stat(e) => { e.dispose(); "cannot stat" },
+                CreateDirErrorKind!::Create(e) => { e.dispose(); "cannot create directory" },
             };
             Result::Err.(report(&mut cx, action, path))
         },
@@ -200,7 +200,7 @@ fn save(&mut cx: Domain!['k], file: Str['k], contents: Buffer!) -> Result[(), Bu
     }
     match write(&cx, file, contents) {
         Ok(nothing) => Result::Ok.(()),
-        Err(e) => Result::Err.(report(&mut cx, "cannot write", file)),
+        Err(e) => { e.dispose(); Result::Err.(report(&mut cx, "cannot write", file)) },
     }
 }
 
@@ -214,20 +214,21 @@ fn init(&mut cx: Domain!['k], root: Str['k]) -> Result[(), Buffer!] {
             }
             let opened = match read_dir(&cx, root) {
                 Ok(directory) => directory,
-                Err(e) => return Result::Err.(report(&mut cx, "cannot list", root)),
+                Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot list", root)); },
             };
             let mut opened = opened;
             let first = &mut opened.next();
             match first {
                 Err(e) => {
-                    let closed = opened.dispose();
+                    e.dispose();
+                    opened.dispose().ignore();
                     return Result::Err.(report(&mut cx, "cannot list", root));
                 },
                 Ok(next) => match next {
                     Some(entry) => {
                         let { name, is_directory } = entry;
                         name.dispose();
-                        let closed = opened.dispose();
+                        opened.dispose().ignore();
                         return Result::Err.(report(&mut cx, "directory is not empty", root));
                     },
                     None => (),
@@ -235,11 +236,13 @@ fn init(&mut cx: Domain!['k], root: Str['k]) -> Result[(), Buffer!] {
             }
             match opened.dispose() {
                 Ok(nothing) => (),
-                Err(e) => return Result::Err.(report(&mut cx, "cannot list", root)),
+                Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot list", root)); },
             }
         },
         Err(e) => {
-            if e.errno != 2i32 { return Result::Err.(report(&mut cx, "cannot stat", root)); }
+            let errno = e.errno;
+            e.dispose();
+            if errno != 2i32 { return Result::Err.(report(&mut cx, "cannot stat", root)); }
             ensure_dir(&mut cx, root)?;
         },
     }
@@ -1343,13 +1346,13 @@ fn scan_pages(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth: 
     let directory = join(&mut cx, build.source, relative);
     let directory = match read_dir(&cx, directory) {
         Ok(directory) => directory,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot list", directory)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot list", directory)); },
     };
     let mut directory = directory;
     let mut going = true;
     while going {
         match &mut directory.next() {
-            Err(e) => { directory.dispose(); return Result::Err.(report(&mut cx, "cannot list", relative)); },
+            Err(e) => { e.dispose(); directory.dispose().ignore(); return Result::Err.(report(&mut cx, "cannot list", relative)); },
             Ok(next) => match next {
                 None => { going = false; },
                 Some(entry) => {
@@ -1362,21 +1365,21 @@ fn scan_pages(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth: 
                     } else if is_directory {
                         match scan_pages(&mut cx, build, child, depth + 1usize, defaults) {
                             Ok(nothing) => (),
-                            Err(message) => { directory.dispose(); return Result::Err.(message); },
+                            Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                         }
                     } else if child.ends_with(&cx, lit(&mut cx, ".md")) || child.ends_with(&cx, lit(&mut cx, ".html"))
                         || child.ends_with(&cx, lit(&mut cx, ".xml")) || child.ends_with(&cx, lit(&mut cx, ".json"))
                         || child.ends_with(&cx, lit(&mut cx, ".txt")) {
                         match collect_page(&mut cx, build, child, defaults) {
                             Ok(nothing) => (),
-                            Err(message) => { directory.dispose(); return Result::Err.(message); },
+                            Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                         }
                     }
                 },
             },
         }
     }
-    if !directory.dispose().is_ok() { return Result::Err.(report(&mut cx, "cannot close directory", relative)); }
+    if !succeeded(directory.dispose()) { return Result::Err.(report(&mut cx, "cannot close directory", relative)); }
     Result::Ok.(())
 }
 
@@ -1412,13 +1415,13 @@ fn scan_assets(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth:
     let path = join(&mut cx, join(&mut cx, build.source, build.assets), relative);
     let opened = match read_dir(&cx, path) {
         Ok(directory) => directory,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot list", path)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot list", path)); },
     };
     let mut opened = opened;
     let mut going = true;
     while going {
         match &mut opened.next() {
-            Err(e) => { opened.dispose(); return Result::Err.(report(&mut cx, "cannot list", relative)); },
+            Err(e) => { e.dispose(); opened.dispose().ignore(); return Result::Err.(report(&mut cx, "cannot list", relative)); },
             Ok(next) => match next {
                 None => { going = false; },
                 Some(entry) => {
@@ -1427,21 +1430,21 @@ fn scan_assets(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth:
                     if is_directory {
                         match scan_assets(&mut cx, build, child, depth + 1usize) {
                             Ok(nothing) => (),
-                            Err(message) => { opened.dispose(); return Result::Err.(message); },
+                            Err(message) => { opened.dispose().ignore(); return Result::Err.(message); },
                         }
                     } else {
                         let output_name = if build.fingerprint_assets && !child.ends_with(&cx, lit(&mut cx, ".css")) {
                             let source = join(&mut cx, join(&mut cx, build.source, build.assets), child);
                             let hash = match digest_file(&mut cx, source) {
                                 Ok(value) => value,
-                                Err(e) => { opened.dispose(); return Result::Err.(report(&mut cx, "cannot read", source)); },
+                                Err(e) => { e.dispose(); opened.dispose().ignore(); return Result::Err.(report(&mut cx, "cannot read", source)); },
                             };
                             fingerprint_name_hash(&mut cx, child, hash)
                         } else if build.fingerprint_assets {
                             let source = join(&mut cx, join(&mut cx, build.source, build.assets), child);
                             let contents = match load(&mut cx, source) {
                                 Ok(value) => value,
-                                Err(message) => { opened.dispose(); return Result::Err.(message); },
+                                Err(message) => { opened.dispose().ignore(); return Result::Err.(message); },
                             };
                             fingerprint_name(&mut cx, child, contents)
                         } else { child };
@@ -1452,7 +1455,7 @@ fn scan_assets(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth:
             },
         }
     }
-    if !opened.dispose().is_ok() { return Result::Err.(report(&mut cx, "cannot close directory", relative)); }
+    if !succeeded(opened.dispose()) { return Result::Err.(report(&mut cx, "cannot close directory", relative)); }
     Result::Ok.(())
 }
 
@@ -1501,7 +1504,15 @@ fn fingerprint_stylesheets(&mut cx: Domain!['k], build: Build['k]) -> Result[(),
     Result::Ok.(())
 }
 
-fn finish_input(input: Input!) -> Result[(), Error] {
+/// Consumes an I/O result, reporting whether it succeeded.
+fn succeeded(result: Result[(), Error!]) -> bool {
+    match result {
+        Ok(done) => true,
+        Err(e) => { e.dispose(); false },
+    }
+}
+
+fn finish_input(input: Input!) -> Result[(), Error!] {
     match input.finish() {
         Ok(rest) => { rest.dispose(); Result::Ok.(()) },
         Err(e) => Result::Err.(e),
@@ -1513,13 +1524,14 @@ fn stream_copy(&mut cx: Domain!['k], source: Str['k], destination: Str['k]) -> R
     ensure_dir(&mut cx, parent(&mut cx, destination))?;
     let input = match File!::open_read(&cx, source) {
         Ok(file) => file,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot read", source)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot read", source)); },
     };
     let mut input = input.input();
     let output = match File!::create(&cx, destination) {
         Ok(file) => file,
         Err(e) => {
-            let closed = finish_input(input);
+            e.dispose();
+            finish_input(input).ignore();
             return Result::Err.(report(&mut cx, "cannot write", destination));
         },
     };
@@ -1530,9 +1542,10 @@ fn stream_copy(&mut cx: Domain!['k], source: Str['k], destination: Str['k]) -> R
         let count = match &mut input.read_exact(&mut chunk, 65536usize) {
             Ok(n) => n,
             Err(e) => {
+                e.dispose();
                 chunk.dispose();
-                let closed = finish_input(input);
-                let closed = output.dispose();
+                finish_input(input).ignore();
+                output.dispose().ignore();
                 return Result::Err.(report(&mut cx, "cannot read", source));
             },
         };
@@ -1547,14 +1560,11 @@ fn stream_copy(&mut cx: Domain!['k], source: Str['k], destination: Str['k]) -> R
     chunk.dispose();
     let read_closed = finish_input(input);
     let write_closed = output.dispose();
-    match read_closed {
-        Err(e) => return Result::Err.(report(&mut cx, "cannot read", source)),
-        Ok(nothing) => (),
-    }
-    match write_closed {
-        Err(e) => Result::Err.(report(&mut cx, "cannot write", destination)),
-        Ok(nothing) => Result::Ok.(()),
-    }
+    let read_ok = succeeded(read_closed);
+    let write_ok = succeeded(write_closed);
+    if !read_ok { return Result::Err.(report(&mut cx, "cannot read", source)); }
+    if !write_ok { return Result::Err.(report(&mut cx, "cannot write", destination)); }
+    Result::Ok.(())
 }
 
 forall 'k.
@@ -1563,13 +1573,14 @@ fn stream_copy_hashed(&mut cx: Domain!['k], source: Str['k], destination: Str['k
     ensure_dir(&mut cx, parent(&mut cx, destination))?;
     let input = match File!::open_read(&cx, source) {
         Ok(file) => file,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot read", source)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot read", source)); },
     };
     let mut input = input.input();
     let output = match File!::create(&cx, destination) {
         Ok(file) => file,
         Err(e) => {
-            let closed = finish_input(input);
+            e.dispose();
+            finish_input(input).ignore();
             return Result::Err.(report(&mut cx, "cannot write", destination));
         },
     };
@@ -1577,8 +1588,9 @@ fn stream_copy_hashed(&mut cx: Domain!['k], source: Str['k], destination: Str['k
     let hashed = match File!::create(&cx, hashed_destination) {
         Ok(file) => file,
         Err(e) => {
-            let closed = finish_input(input);
-            let closed = output.dispose();
+            e.dispose();
+            finish_input(input).ignore();
+            output.dispose().ignore();
             return Result::Err.(report(&mut cx, "cannot write", hashed_destination));
         },
     };
@@ -1590,10 +1602,11 @@ fn stream_copy_hashed(&mut cx: Domain!['k], source: Str['k], destination: Str['k
         let count = match &mut input.read_exact(&mut chunk, 65536usize) {
             Ok(n) => n,
             Err(e) => {
+                e.dispose();
                 chunk.dispose();
-                let closed = finish_input(input);
-                let closed = output.dispose();
-                let closed = hashed.dispose();
+                finish_input(input).ignore();
+                output.dispose().ignore();
+                hashed.dispose().ignore();
                 return Result::Err.(report(&mut cx, "cannot read", source));
             },
         };
@@ -1611,9 +1624,12 @@ fn stream_copy_hashed(&mut cx: Domain!['k], source: Str['k], destination: Str['k
     let read_closed = finish_input(input);
     let write_closed = output.dispose();
     let hashed_closed = hashed.dispose();
-    if !read_closed.is_ok() { return Result::Err.(report(&mut cx, "cannot read", source)); }
-    if !write_closed.is_ok() { return Result::Err.(report(&mut cx, "cannot write", destination)); }
-    if !hashed_closed.is_ok() { return Result::Err.(report(&mut cx, "cannot write", hashed_destination)); }
+    let read_ok = succeeded(read_closed);
+    let write_ok = succeeded(write_closed);
+    let hashed_ok = succeeded(hashed_closed);
+    if !read_ok { return Result::Err.(report(&mut cx, "cannot read", source)); }
+    if !write_ok { return Result::Err.(report(&mut cx, "cannot write", destination)); }
+    if !hashed_ok { return Result::Err.(report(&mut cx, "cannot write", hashed_destination)); }
     Result::Ok.(finish_hash(&mut cx, hash))
 }
 
@@ -1623,13 +1639,13 @@ fn copy_assets(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth:
     let directory = join(&mut cx, join(&mut cx, build.source, build.assets), relative);
     let directory = match read_dir(&cx, directory) {
         Ok(directory) => directory,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot list", directory)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot list", directory)); },
     };
     let mut directory = directory;
     let mut going = true;
     while going {
         match &mut directory.next() {
-            Err(e) => { directory.dispose(); return Result::Err.(report(&mut cx, "cannot list", relative)); },
+            Err(e) => { e.dispose(); directory.dispose().ignore(); return Result::Err.(report(&mut cx, "cannot list", relative)); },
             Ok(next) => match next {
                 None => { going = false; },
                 Some(entry) => {
@@ -1638,66 +1654,66 @@ fn copy_assets(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth:
                     if is_directory {
                         match copy_assets(&mut cx, build, child, depth + 1usize) {
                             Ok(nothing) => (),
-                            Err(message) => { directory.dispose(); return Result::Err.(message); },
+                            Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                         }
                     } else {
                         let source = join(&mut cx, join(&mut cx, build.source, build.assets), child);
                         let destination = join(&mut cx, join(&mut cx, build.output, build.assets), child);
                         match claim(&mut cx, build, destination, source) {
                             Ok(nothing) => (),
-                            Err(message) => { directory.dispose(); return Result::Err.(message); },
+                            Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                         }
                         let url = asset_url(&mut cx, build, child);
                         let hashed_url = match build.asset_urls.get(&cx, url) {
                             Some(found) => found,
-                            None => { directory.dispose(); return Result::Err.(report(&mut cx, "asset was not scanned", source)); },
+                            None => { directory.dispose().ignore(); return Result::Err.(report(&mut cx, "asset was not scanned", source)); },
                         };
                         if !child.ends_with(&cx, lit(&mut cx, ".css")) {
                             if build.fingerprint_assets {
                                 let hashed_destination = join(&mut cx, build.output, hashed_url.slice(1usize, hashed_url.len()));
                                 match claim(&mut cx, build, hashed_destination, source) {
                                     Ok(nothing) => (),
-                                    Err(message) => { directory.dispose(); return Result::Err.(message); },
+                                    Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                                 }
                                 let hash = match stream_copy_hashed(&mut cx, source, destination, hashed_destination) {
                                     Ok(found) => found,
-                                    Err(message) => { directory.dispose(); return Result::Err.(message); },
+                                    Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                                 };
                                 let current_url = asset_url(&mut cx, build, fingerprint_name_hash(&mut cx, child, hash));
                                 if !current_url.eq(&cx, hashed_url) {
-                                    directory.dispose();
+                                    directory.dispose().ignore();
                                     return Result::Err.(report(&mut cx, "asset changed during build", source));
                                 }
                             } else {
                                 match stream_copy(&mut cx, source, destination) {
                                     Ok(nothing) => (),
-                                    Err(message) => { directory.dispose(); return Result::Err.(message); },
+                                    Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                                 }
                             }
                         } else {
                             let contents = match load(&mut cx, source) {
                                 Ok(found) => found,
-                                Err(message) => { directory.dispose(); return Result::Err.(message); },
+                                Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                             };
                             match save(&mut cx, destination, Buffer!::new().write(&cx, contents)) {
                                 Ok(nothing) => (),
-                                Err(message) => { directory.dispose(); return Result::Err.(message); },
+                                Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                             }
                             if build.fingerprint_assets {
                                 let rewritten = rewrite_css(&mut cx, contents, url, build.base_path, build.asset_urls);
                                 let current_url = asset_url(&mut cx, build, fingerprint_name(&mut cx, child, rewritten));
                                 if !current_url.eq(&cx, hashed_url) {
-                                    directory.dispose();
+                                    directory.dispose().ignore();
                                     return Result::Err.(report(&mut cx, "asset changed during build", source));
                                 }
                                 let hashed_destination = join(&mut cx, build.output, hashed_url.slice(1usize, hashed_url.len()));
                                 match claim(&mut cx, build, hashed_destination, source) {
                                     Ok(nothing) => (),
-                                    Err(message) => { directory.dispose(); return Result::Err.(message); },
+                                    Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                                 }
                                 match save(&mut cx, hashed_destination, Buffer!::new().write(&cx, rewritten)) {
                                     Ok(nothing) => (),
-                                    Err(message) => { directory.dispose(); return Result::Err.(message); },
+                                    Err(message) => { directory.dispose().ignore(); return Result::Err.(message); },
                                 }
                                 build.stylesheets.push(&mut cx, Stylesheet.{ source, output: hashed_destination,
                                     url: hashed_url, css: rewritten });
@@ -1709,7 +1725,7 @@ fn copy_assets(&mut cx: Domain!['k], build: Build['k], relative: Str['k], depth:
             },
         }
     }
-    if !directory.dispose().is_ok() { return Result::Err.(report(&mut cx, "cannot close directory", relative)); }
+    if !succeeded(directory.dispose()) { return Result::Err.(report(&mut cx, "cannot close directory", relative)); }
     Result::Ok.(())
 }
 
@@ -1717,7 +1733,7 @@ forall 'k.
 fn real_path(&mut cx: Domain!['k], path: Str['k]) -> Result[Str['k], Buffer!] {
     match canonicalize(&cx, path) {
         Ok(found) => Result::Ok.(found.save(&mut cx)),
-        Err(e) => Result::Err.(report(&mut cx, "cannot resolve", path)),
+        Err(e) => { e.dispose(); Result::Err.(report(&mut cx, "cannot resolve", path)) },
     }
 }
 
@@ -1729,13 +1745,13 @@ fn remove_tree_at(&mut cx: Domain!['k], root: Str['k], path: Str['k], relative: 
     if depth >= 64usize { return Result::Err.(report(&mut cx, "output tree too deep", path)); }
     let opened = match read_dir(&cx, path) {
         Ok(directory) => directory,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot list output", path)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot list output", path)); },
     };
     let mut opened = opened;
     let mut going = true;
     while going {
         match &mut opened.next() {
-            Err(e) => { opened.dispose(); return Result::Err.(report(&mut cx, "cannot list output", path)); },
+            Err(e) => { e.dispose(); opened.dispose().ignore(); return Result::Err.(report(&mut cx, "cannot list output", path)); },
             Ok(next) => match next {
                 None => { going = false; },
                 Some(entry) => {
@@ -1751,25 +1767,25 @@ fn remove_tree_at(&mut cx: Domain!['k], root: Str['k], path: Str['k], relative: 
                             },
                             _ => false,
                         },
-                        Err(e) => false,
+                        Err(e) => { e.dispose(); false },
                     };
                     let removed = if is_real_directory { remove_tree_at(&mut cx, root, child, child_rel, depth + 1usize) }
                         else { match remove(&cx, child) {
                             Ok(nothing) => Result::Ok.(()),
-                            Err(e) => Result::Err.(report(&mut cx, "cannot remove", child)),
+                            Err(e) => { e.dispose(); Result::Err.(report(&mut cx, "cannot remove", child)) },
                         } };
                     match removed {
                         Ok(nothing) => (),
-                        Err(message) => { opened.dispose(); return Result::Err.(message); },
+                        Err(message) => { opened.dispose().ignore(); return Result::Err.(message); },
                     }
                 },
             },
         }
     }
-    if !opened.dispose().is_ok() { return Result::Err.(report(&mut cx, "cannot close output", path)); }
+    if !succeeded(opened.dispose()) { return Result::Err.(report(&mut cx, "cannot close output", path)); }
     match remove(&cx, path) {
         Ok(nothing) => Result::Ok.(()),
-        Err(e) => Result::Err.(report(&mut cx, "cannot remove", path)),
+        Err(e) => { e.dispose(); Result::Err.(report(&mut cx, "cannot remove", path)) },
     }
 }
 
@@ -1791,7 +1807,11 @@ fn stage_paths(&mut cx: Domain!['k], output: Str['k]) -> Result[(Str['k], Str['k
         if !exists_path(&mut cx, backup)? {
             match mkdir(&cx, stage) {
                 Ok(nothing) => return Result::Ok.((stage, backup)),
-                Err(e) => if e.errno != 17i32 { return Result::Err.(report(&mut cx, "cannot create staging directory", stage)); },
+                Err(e) => {
+                    let errno = e.errno;
+                    e.dispose();
+                    if errno != 17i32 { return Result::Err.(report(&mut cx, "cannot create staging directory", stage)); }
+                },
             }
         }
         attempt = attempt + 1usize;
@@ -1807,13 +1827,13 @@ fn copy_source_tree(&mut cx: Domain!['k], root: Str['k], source: Str['k], destin
     if depth >= 64usize { return Result::Err.(report(&mut cx, "overlay tree too deep", source)); }
     let opened = match read_dir(&cx, source) {
         Ok(directory) => directory,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot list overlay source", source)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot list overlay source", source)); },
     };
     let mut opened = opened;
     let mut going = true;
     while going {
         match &mut opened.next() {
-            Err(e) => { opened.dispose(); return Result::Err.(report(&mut cx, "cannot list overlay source", source)); },
+            Err(e) => { e.dispose(); opened.dispose().ignore(); return Result::Err.(report(&mut cx, "cannot list overlay source", source)); },
             Ok(next) => match next {
                 None => { going = false; },
                 Some(entry) => {
@@ -1823,10 +1843,10 @@ fn copy_source_tree(&mut cx: Domain!['k], root: Str['k], source: Str['k], destin
                     let target = join(&mut cx, destination, name);
                     let actual = match real_path(&mut cx, child) {
                         Ok(path) => path,
-                        Err(message) => { opened.dispose(); return Result::Err.(message); },
+                        Err(message) => { opened.dispose().ignore(); return Result::Err.(message); },
                     };
                     if !actual.eq(&cx, join(&mut cx, root, child_rel)) {
-                        opened.dispose();
+                        opened.dispose().ignore();
                         return Result::Err.(report(&mut cx, "overlay source may not contain symlinks", child));
                     }
                     let copied = if entry.is_directory {
@@ -1837,7 +1857,7 @@ fn copy_source_tree(&mut cx: Domain!['k], root: Str['k], source: Str['k], destin
                     } else {
                         let existing = match exists_path(&mut cx, target) {
                             Ok(found) => found,
-                            Err(message) => { opened.dispose(); return Result::Err.(message); },
+                            Err(message) => { opened.dispose().ignore(); return Result::Err.(message); },
                         };
                         if existing {
                             match metadata(&cx, target) {
@@ -1845,19 +1865,19 @@ fn copy_source_tree(&mut cx: Domain!['k], root: Str['k], source: Str['k], destin
                                     FileKind::Directory => Result::Err.(report(&mut cx, "overlay file conflicts with directory", target)),
                                     _ => stream_copy(&mut cx, child, target),
                                 },
-                                Err(e) => Result::Err.(report(&mut cx, "cannot stat overlay target", target)),
+                                Err(e) => { e.dispose(); Result::Err.(report(&mut cx, "cannot stat overlay target", target)) },
                             }
                         } else { stream_copy(&mut cx, child, target) }
                     };
                     match copied {
                         Ok(nothing) => (),
-                        Err(message) => { opened.dispose(); return Result::Err.(message); },
+                        Err(message) => { opened.dispose().ignore(); return Result::Err.(message); },
                     }
                 },
             },
         }
     }
-    if !opened.dispose().is_ok() { return Result::Err.(report(&mut cx, "cannot close overlay source", source)); }
+    if !succeeded(opened.dispose()) { return Result::Err.(report(&mut cx, "cannot close overlay source", source)); }
     Result::Ok.(())
 }
 
@@ -1873,7 +1893,7 @@ fn stage_overlay(&mut cx: Domain!['k], root: Str['k], source: Str['k], overlay: 
     }
     let overlay_info = match metadata(&cx, overlay) {
         Ok(info) => info,
-        Err(e) => return Result::Err.(report(&mut cx, "cannot stat overlay", overlay)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot stat overlay", overlay)); },
     };
     match overlay_info.kind {
         FileKind::Directory => (),
@@ -1904,7 +1924,7 @@ fn check_output(&mut cx: Domain!['k], source: Str['k], output: Str['k]) -> Resul
             FileKind::Directory => (),
             _ => return Result::Err.(report(&mut cx, "output is not a directory", output)),
         },
-        Err(e) => return Result::Err.(report(&mut cx, "cannot stat output", output)),
+        Err(e) => { e.dispose(); return Result::Err.(report(&mut cx, "cannot stat output", output)); },
     }
     let actual = real_path(&mut cx, output)?;
     let expected = join(&mut cx, parent_real, basename(&mut cx, output));
@@ -2430,7 +2450,7 @@ fn build_preview(&mut cx: Domain!['k], root: Str['k], workspace: Str['k],
     let original = join(&mut cx, root, config.input);
     let served = join(&mut cx, workspace, lit(&mut cx, "site"));
     check_output(&mut cx, original, served)?;
-    if !mkdir(&cx, served).is_ok() { return Result::Err.(report(&mut cx, "cannot create preview output", served)); }
+    if !succeeded(mkdir(&cx, served)) { return Result::Err.(report(&mut cx, "cannot create preview output", served)); }
     let output = if config.base_path.is_empty() { served }
         else { join(&mut cx, served, config.base_path.skip(1)) };
     ensure_dir(&mut cx, output)?;
@@ -2490,17 +2510,24 @@ fn build_source(&mut cx: Domain!['k], root: Str['k], config: Config['k], source:
     if previous {
         match rename(&cx, output, backup) {
             Ok(nothing) => (),
-            Err(e) => return Result::Err.(clean_after_error(&mut cx, stage, report(&mut cx, "cannot move previous output", output))),
+            Err(e) => {
+                e.dispose();
+                return Result::Err.(clean_after_error(&mut cx, stage, report(&mut cx, "cannot move previous output", output)));
+            },
         }
     }
     match rename(&cx, stage, output) {
         Ok(nothing) => (),
         Err(e) => {
+            e.dispose();
             let mut message = report(&mut cx, "cannot install generated output", output);
             if previous {
                 match rename(&cx, backup, output) {
                     Ok(nothing) => (),
-                    Err(e) => { message = message.put(report(&mut cx, "cannot restore previous output", backup)); },
+                    Err(e) => {
+                        e.dispose();
+                        message = message.put(report(&mut cx, "cannot restore previous output", backup));
+                    },
                 }
             }
             return Result::Err.(clean_after_error(&mut cx, stage, message));

@@ -15,7 +15,7 @@ fn usage() -> () {
     stderr().write_static("usage: krayon <build|check|routes> [SITE_ROOT] [--drafts] [--overlay DIR]\n")
         .write_static("       krayon routes [SITE_ROOT] [--drafts] [--json] [--overlay DIR]\n")
         .write_static("       krayon preview [SITE_ROOT] [--drafts] [--overlay DIR] [--port PORT]\n")
-        .write_static("       krayon init [DIR]\n").dispose();
+        .write_static("       krayon init [DIR]\n").dispose().ignore();
 }
 
 fn main(args: Args) -> i32 {
@@ -59,9 +59,9 @@ fn main(args: Args) -> i32 {
         return match result {
             Ok(nothing) => match stdout().write_static("Krayon site created\n").dispose() {
                 Ok(nothing) => 0i32,
-                Err(e) => 1i32,
+                Err(e) => { e.dispose(); 1i32 },
             },
-            Err(message) => { stderr().put(message).dispose(); 1i32 },
+            Err(message) => { stderr().put(message).dispose().ignore(); 1i32 },
         };
     }
     let mut have_root = false;
@@ -83,7 +83,7 @@ fn main(args: Args) -> i32 {
             let value = Str::from_static(&cx, args.bytes(i).unwrap_or(""));
             let number = parse_all(&cx, value).unwrap_or(u64::MAX);
             if number > u16::MAX as u64 {
-                eprint("krayon: --port expects a number from 0 to 65535\n");
+                eprint("krayon: --port expects a number from 0 to 65535\n").ignore();
                 cx.dispose();
                 return 2;
             }
@@ -127,9 +127,9 @@ fn main(args: Args) -> i32 {
         return match result {
             Ok(listing) => match stdout().put(listing).dispose() {
                 Ok(nothing) => 0i32,
-                Err(e) => { eprint("krayon: cannot write routes\n"); 1i32 },
+                Err(e) => { e.dispose(); eprint("krayon: cannot write routes\n").ignore(); 1i32 },
             },
-            Err(message) => { stderr().put(message).dispose(); 1i32 },
+            Err(message) => { stderr().put(message).dispose().ignore(); 1i32 },
         };
     }
     let result = if command.is(&cx, "preview") {
@@ -143,6 +143,6 @@ fn main(args: Args) -> i32 {
     cx.dispose();
     match result {
         Ok(nothing) => 0i32,
-        Err(message) => { stderr().put(message).dispose(); 1i32 },
+        Err(message) => { stderr().put(message).dispose().ignore(); 1i32 },
     }
 }

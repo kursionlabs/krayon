@@ -2,47 +2,59 @@
 
 use std::arena::Domain!;
 use std::fs::{FileKind, metadata, mkdir};
-use std::io::{Error, ErrorKind};
+use std::io::{Error!, ErrorKind};
 use std::option::Result;
 use std::str::Str;
 
 /// Why a component of `create_dir_all` failed.
-exposed enum CreateDirErrorKind {
+exposed enum CreateDirErrorKind! {
     NotDirectory,
-    Stat(Error),
-    Create(Error),
+    Stat(Error!),
+    Create(Error!),
 }
 
 /// The component at which recursive directory creation failed.
 forall 'k.
-exposed struct CreateDirError {
+exposed struct CreateDirError! {
     path: Str['k],
-    kind: CreateDirErrorKind,
+    kind: CreateDirErrorKind!,
 }
 
 forall 'k.
-fn ensure_component(&mut cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError['k]] {
+fn ensure_component(&mut cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError!['k]] {
     if path.is_empty() { return Result::Ok.(()); }
     match metadata(&cx, path) {
         Ok(info) => match info.kind {
             FileKind::Directory => Result::Ok.(()),
-            _ => Result::Err.(CreateDirError.{ path, kind: CreateDirErrorKind::NotDirectory }),
+            _ => Result::Err.(CreateDirError!.{ path, kind: CreateDirErrorKind!::NotDirectory }),
         },
-        Err(e) => match e.kind() {
-            ErrorKind::NotFound => match mkdir(&cx, path) {
-                Ok(nothing) => Result::Ok.(()),
-                Err(create_error) => match create_error.kind() {
-                    ErrorKind::AlreadyExists => match metadata(&cx, path) {
-                        Ok(info) => match info.kind {
-                            FileKind::Directory => Result::Ok.(()),
-                            _ => Result::Err.(CreateDirError.{ path, kind: CreateDirErrorKind::NotDirectory }),
+        Err(e) => {
+            let kind = &e.kind();
+            match kind {
+                ErrorKind::NotFound => {
+                    e.dispose();
+                    match mkdir(&cx, path) {
+                        Ok(nothing) => Result::Ok.(()),
+                        Err(create_error) => {
+                            let create_kind = &create_error.kind();
+                            match create_kind {
+                                ErrorKind::AlreadyExists => {
+                                    create_error.dispose();
+                                    match metadata(&cx, path) {
+                                        Ok(info) => match info.kind {
+                                            FileKind::Directory => Result::Ok.(()),
+                                            _ => Result::Err.(CreateDirError!.{ path, kind: CreateDirErrorKind!::NotDirectory }),
+                                        },
+                                        Err(stat_error) => Result::Err.(CreateDirError!.{ path, kind: CreateDirErrorKind!::Stat.(stat_error) }),
+                                    }
+                                },
+                                _ => Result::Err.(CreateDirError!.{ path, kind: CreateDirErrorKind!::Create.(create_error) }),
+                            }
                         },
-                        Err(stat_error) => Result::Err.(CreateDirError.{ path, kind: CreateDirErrorKind::Stat.(stat_error) }),
-                    },
-                    _ => Result::Err.(CreateDirError.{ path, kind: CreateDirErrorKind::Create.(create_error) }),
+                    }
                 },
-            },
-            _ => Result::Err.(CreateDirError.{ path, kind: CreateDirErrorKind::Stat.(e) }),
+                _ => Result::Err.(CreateDirError!.{ path, kind: CreateDirErrorKind!::Stat.(e) }),
+            }
         },
     }
 }
@@ -52,7 +64,7 @@ fn ensure_component(&mut cx: Domain!['k], path: Str['k]) -> Result[(), CreateDir
 /// symlink to a file fails with `NotDirectory`. The function checks each
 /// component in order; another process may still change one between calls.
 forall 'k.
-fn create_dir_all(&mut cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError['k]] {
+fn create_dir_all(&mut cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError!['k]] {
     let mut i = 1usize;
     while i < path.len() {
         if path.byte_or_zero(&cx, i) == b'/' { ensure_component(&mut cx, path.slice(0usize, i))?; }

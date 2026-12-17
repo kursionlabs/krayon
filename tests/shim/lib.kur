@@ -3,8 +3,25 @@ use std::arena::Domain!;
 use std::option::{Option, Result};
 use std::process::{Args, hash_seed};
 use std::str::Str;
-use shim::fs::{CreateDirErrorKind, create_dir_all};
+use shim::fs::{CreateDirError!, CreateDirErrorKind!, create_dir_all};
 use shim::path::{basename, join, parent};
+
+/// Reports whether a `create_dir_all` result succeeded, consuming any failure.
+forall 'k.
+fn created(result: Result[(), CreateDirError!['k]]) -> bool {
+    match result {
+        Ok(nothing) => true,
+        Err(failure) => {
+            let { path, kind } = failure;
+            match kind {
+                CreateDirErrorKind!::NotDirectory => (),
+                CreateDirErrorKind!::Stat(e) => e.dispose(),
+                CreateDirErrorKind!::Create(e) => e.dispose(),
+            }
+            false
+        },
+    }
+}
 
 forall 'k.
 fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
@@ -28,18 +45,19 @@ fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
         return 12i32;
     }
     let nested = join(&mut cx, root, Str::from_static(&cx, "nested/one/two"));
-    if !create_dir_all(&mut cx, nested).is_ok() || !create_dir_all(&mut cx, nested).is_ok() { return 4i32; }
+    if !created(create_dir_all(&mut cx, nested)) || !created(create_dir_all(&mut cx, nested)) { return 4i32; }
     let through_link = join(&mut cx, root, Str::from_static(&cx, "link/child"));
-    if !create_dir_all(&mut cx, through_link).is_ok() { return 5i32; }
+    if !created(create_dir_all(&mut cx, through_link)) { return 5i32; }
     let through_file = join(&mut cx, root, Str::from_static(&cx, "file/child"));
     match create_dir_all(&mut cx, through_file) {
         Result::Ok(nothing) => return 6i32,
         Result::Err(failure) => {
             let { path, kind } = failure;
-            if !path.eq(&cx, join(&mut cx, root, Str::from_static(&cx, "file"))) { return 7i32; }
+            let same_path = path.eq(&cx, join(&mut cx, root, Str::from_static(&cx, "file")));
             match kind {
-                CreateDirErrorKind::NotDirectory => (),
-                _ => return 8i32,
+                CreateDirErrorKind!::NotDirectory => { if !same_path { return 7i32; } },
+                CreateDirErrorKind!::Stat(e) => { e.dispose(); return 8i32; },
+                CreateDirErrorKind!::Create(e) => { e.dispose(); return 8i32; },
             }
         },
     }
@@ -47,11 +65,12 @@ fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
     match create_dir_all(&mut cx, file_link) {
         Result::Ok(nothing) => return 9i32,
         Result::Err(failure) => match failure.kind {
-            CreateDirErrorKind::NotDirectory => (),
-            _ => return 10i32,
+            CreateDirErrorKind!::NotDirectory => (),
+            CreateDirErrorKind!::Stat(e) => { e.dispose(); return 10i32; },
+            CreateDirErrorKind!::Create(e) => { e.dispose(); return 10i32; },
         },
     }
-    if !create_dir_all(&mut cx, Str::from_static(&cx, "")).is_ok() { return 11i32; }
+    if !created(create_dir_all(&mut cx, Str::from_static(&cx, ""))) { return 11i32; }
     0i32
 }
 
