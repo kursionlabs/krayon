@@ -47,7 +47,7 @@ fn at(@cx: Domain!['k], s: Str['k], i: usize) -> u8 { s.byte_or_zero(&cx, i) }
 
 forall 'k.
 fn next_line(@cx: Domain!['k], source: Str['k], start: usize) -> (Str['k], usize) {
-    let mut i = start;
+    var i = start;
     while i < source.len() && at(@cx, source, i) != b'\n' { i = i + 1usize; }
     let line = source.slice(start, i).trim_end(&cx);
     (line, if i < source.len() { i + 1usize } else { i })
@@ -66,11 +66,11 @@ fn paragraph_line(@cx: Domain!['k], raw: Str['k], continues: bool) -> (Str['k], 
     } else { raw.len() };
     let content = raw.slice(0usize, end).trim_end(&cx);
     if !continues { return (content, false); }
-    let mut spaces = 0usize;
+    var spaces = 0usize;
     while spaces < end && at(@cx, raw, end - spaces - 1usize) == b' ' { spaces = spaces + 1usize; }
     if spaces >= 2usize { return (content, true); }
     if spaces == 0usize && content.len() == end {
-        let mut slashes = 0usize;
+        var slashes = 0usize;
         while slashes < content.len() && at(@cx, content, content.len() - slashes - 1usize) == b'\\' {
             slashes = slashes + 1usize;
         }
@@ -106,8 +106,8 @@ fn source_path(@cx: Domain!['k], source: Str['k], path: Str['k]) -> Option[Str['
     let absolute = at(@cx, path, 0usize) == b'/';
     let parts: ArenaVec[Str['k], 'k] = ArenaVec::new(@cx);
     if !absolute {
-        let mut i = 0usize;
-        let mut start = 0usize;
+        var i = 0usize;
+        var start = 0usize;
         while i < source.len() {
             if at(@cx, source, i) == b'/' {
                 parts.push(@cx, source.slice(start, i));
@@ -116,8 +116,8 @@ fn source_path(@cx: Domain!['k], source: Str['k], path: Str['k]) -> Option[Str['
             i = i + 1usize;
         }
     }
-    let mut start = if absolute { 1usize } else { 0usize };
-    let mut i = start;
+    var start = if absolute { 1usize } else { 0usize };
+    var i = start;
     while i <= path.len() {
         if i == path.len() || at(@cx, path, i) == b'/' {
             let part = path.slice(start, i);
@@ -129,7 +129,7 @@ fn source_path(@cx: Domain!['k], source: Str['k], path: Str['k]) -> Option[Str['
         }
         i = i + 1usize;
     }
-    let mut key = Buffer!::new();
+    var key = Buffer!::new();
     i = 0usize;
     while i < parts.len(&cx) {
         if i > 0usize { key = key.write_byte(b'/'); }
@@ -141,7 +141,7 @@ fn source_path(@cx: Domain!['k], source: Str['k], path: Str['k]) -> Option[Str['
 
 forall 'k.
 fn source_link(@cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str['k] {
-    let mut end = target.len();
+    var end = target.len();
     match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     let path = target.slice(0usize, end);
@@ -161,7 +161,7 @@ fn source_link(@cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str
 forall 'k.
 fn asset_link(@cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str['k] {
     if !links.fingerprint_assets { return prefix(@cx, links.base, target); }
-    let mut end = target.len();
+    var end = target.len();
     match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
     let path = target.slice(0usize, end);
@@ -182,8 +182,8 @@ fn asset_link(@cx: Domain!['k], links: LinkContext['k], target: Str['k]) -> Str[
 
 forall 'k.
 fn html_escape(@cx: Domain!['k], out: Buffer!, s: Str['k]) -> Buffer! {
-    let mut out = out;
-    let mut i = 0usize;
+    var out = out;
+    var i = 0usize;
     while i < s.len() {
         let c = at(@cx, s, i);
         out = if c == b'&' { out.write_static("&amp;") }
@@ -203,7 +203,7 @@ fn ascii_punctuation(c: u8) -> bool {
 
 forall 'k.
 fn escaped_at(@cx: Domain!['k], s: Str['k], index: usize) -> bool {
-    let mut count = 0usize;
+    var count = 0usize;
     while count < index && at(@cx, s, index - count - 1usize) == b'\\' {
         count = count + 1usize;
     }
@@ -212,7 +212,7 @@ fn escaped_at(@cx: Domain!['k], s: Str['k], index: usize) -> bool {
 
 forall 'k.
 fn find_unescaped(@cx: Domain!['k], s: Str['k], target: u8, start: usize) -> Option[usize] {
-    let mut pos = start;
+    var pos = start;
     while pos < s.len() {
         if at(@cx, s, pos) == target && !escaped_at(@cx, s, pos) { return Option::Some.(pos); }
         pos = pos + 1usize;
@@ -222,7 +222,7 @@ fn find_unescaped(@cx: Domain!['k], s: Str['k], target: u8, start: usize) -> Opt
 
 forall 'k.
 fn find_unescaped_strong(@cx: Domain!['k], s: Str['k], start: usize) -> Option[usize] {
-    let mut pos = start;
+    var pos = start;
     while pos + 1usize < s.len() {
         if at(@cx, s, pos) == b'*' && at(@cx, s, pos + 1usize) == b'*' &&
             !escaped_at(@cx, s, pos) { return Option::Some.(pos); }
@@ -242,7 +242,7 @@ fn underscore_space(c: u8) -> bool {
 
 forall 'k.
 fn underscore_run(@cx: Domain!['k], s: Str['k], start: usize) -> usize {
-    let mut end = start;
+    var end = start;
     while at(@cx, s, end) == b'_' { end = end + 1usize; }
     end - start
 }
@@ -256,7 +256,7 @@ fn underscore_open(@cx: Domain!['k], s: Str['k], start: usize, width: usize) -> 
 
 forall 'k.
 fn underscore_close(@cx: Domain!['k], s: Str['k], start: usize, width: usize) -> Option[usize] {
-    let mut pos = start;
+    var pos = start;
     while pos < s.len() {
         if at(@cx, s, pos) == b'_' {
             let run = underscore_run(@cx, s, pos);
@@ -271,8 +271,8 @@ fn underscore_close(@cx: Domain!['k], s: Str['k], start: usize, width: usize) ->
 
 forall 'k.
 fn unescape_punctuation(@cx: Domain!['k], s: Str['k]) -> Str['k] {
-    let mut out = Buffer!::new();
-    let mut pos = 0usize;
+    var out = Buffer!::new();
+    var pos = 0usize;
     while pos < s.len() {
         if at(@cx, s, pos) == b'\\' && ascii_punctuation(at(@cx, s, pos + 1usize)) {
             out = out.write_byte(at(@cx, s, pos + 1usize));
@@ -287,14 +287,14 @@ fn unescape_punctuation(@cx: Domain!['k], s: Str['k]) -> Str['k] {
 
 forall 'k.
 fn backtick_run(@cx: Domain!['k], s: Str['k], start: usize) -> usize {
-    let mut end = start;
+    var end = start;
     while at(@cx, s, end) == b'`' { end = end + 1usize; }
     end - start
 }
 
 forall 'k.
 fn code_close(@cx: Domain!['k], s: Str['k], start: usize, width: usize) -> Option[usize] {
-    let mut pos = start;
+    var pos = start;
     while pos < s.len() {
         if at(@cx, s, pos) == b'`' {
             let run = backtick_run(@cx, s, pos);
@@ -309,7 +309,7 @@ forall 'k.
 fn code_content(@cx: Domain!['k], s: Str['k]) -> Str['k] {
     if s.len() < 2usize || at(@cx, s, 0usize) != b' ' ||
         at(@cx, s, s.len() - 1usize) != b' ' { return s; }
-    let mut pos = 0usize;
+    var pos = 0usize;
     while pos < s.len() && at(@cx, s, pos) == b' ' { pos = pos + 1usize; }
     if pos == s.len() { s } else { s.slice(1usize, s.len() - 1usize) }
 }
@@ -323,7 +323,7 @@ fn original_offset(@cx: Domain!['k], links: LinkContext['k], text: Str['k], inde
     match links.segments {
         None => Option::Some.(offset),
         Some(segments) => {
-            let mut i = 0usize;
+            var i = 0usize;
             while i < segments.len(&cx) {
                 let segment = segments.at(&cx, i);
                 if offset >= segment.start && offset < segment.start + segment.length {
@@ -347,8 +347,8 @@ fn mark_source(@cx: Domain!['k], out: Buffer!, text: Str['k], index: usize, link
 
 forall 'k.
 fn inline(@cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) -> Buffer! {
-    let mut out = out;
-    let mut i = 0usize;
+    var out = out;
+    var i = 0usize;
     while i < s.len() {
         let c = at(@cx, s, i);
         if c == b'\\' && ascii_punctuation(at(@cx, s, i + 1usize)) {
@@ -371,8 +371,8 @@ fn inline(@cx: Domain!['k], out: Buffer!, s: Str['k], links: LinkContext['k]) ->
                         match find_unescaped(@cx, s, b')', end + 2usize) {
                             Some(close) => {
                                 let destination = s.slice(end + 2usize, close).trim(&cx);
-                                let mut target = destination;
-                                let mut title = empty(@cx);
+                                var target = destination;
+                                var title = empty(@cx);
                                 match destination.find(&cx, lit(@cx, " \""), 0usize) {
                                     Some(split) => if destination.ends_with(&cx, lit(@cx, "\"")) {
                                         target = destination.slice(0usize, split);
@@ -459,16 +459,16 @@ forall 'k.
 fn table_cells(@cx: Domain!['k], line: Str['k]) -> (ArenaVec[Str['k], 'k], bool) {
     let text = line.trim(&cx);
     let cells = ArenaVec::new(@cx);
-    let mut start = 0usize;
-    let mut end = text.len();
-    let mut has_pipe = false;
+    var start = 0usize;
+    var end = text.len();
+    var has_pipe = false;
     if at(@cx, text, 0usize) == b'|' { start = 1usize; has_pipe = true; }
     if end > start && at(@cx, text, end - 1usize) == b'|' && !escaped_at(@cx, text, end - 1usize) {
         end = end - 1usize;
         has_pipe = true;
     }
-    let mut cell_start = start;
-    let mut pos = start;
+    var cell_start = start;
+    var pos = start;
     while pos < end {
         if at(@cx, text, pos) == b'`' {
             let width = backtick_run(@cx, text, pos);
@@ -495,17 +495,17 @@ fn table_delimiter(@cx: Domain!['k], header: Str['k], delimiter: Str['k])
     if !header_pipe && !marker_pipe { return Option::None; }
     if headers.len(&cx) != markers.len(&cx) { return Option::None; }
     let aligns: ArenaVec[u8, 'k] = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < markers.len(&cx) {
         let cell = markers.at(&cx, i);
-        let mut start = 0usize;
-        let mut end = cell.len();
+        var start = 0usize;
+        var end = cell.len();
         let left = at(@cx, cell, start) == b':';
         if left { start = start + 1usize; }
         let right = end > start && at(@cx, cell, end - 1usize) == b':';
         if right { end = end - 1usize; }
         if start >= end { return Option::None; }
-        let mut pos = start;
+        var pos = start;
         while pos < end {
             if at(@cx, cell, pos) != b'-' { return Option::None; }
             pos = pos + 1usize;
@@ -520,9 +520,9 @@ fn table_delimiter(@cx: Domain!['k], header: Str['k], delimiter: Str['k])
 forall 'k.
 fn table_row(@cx: Domain!['k], out: Buffer!, line: Str['k], header: bool,
     aligns: ArenaVec[u8, 'k], links: LinkContext['k]) -> Buffer! {
-    let mut out = out.write_static("<tr>\n");
+    var out = out.write_static("<tr>\n");
     let (cells, has_pipe) = table_cells(@cx, line);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < aligns.len(&cx) {
         out = out.write_static(if header { "<th" } else { "<td" });
         let align = aligns.at(&cx, i);
@@ -539,7 +539,7 @@ fn table_row(@cx: Domain!['k], out: Buffer!, line: Str['k], header: bool,
 
 forall 'k.
 fn heading_level(@cx: Domain!['k], line: Str['k]) -> usize {
-    let mut level = 0usize;
+    var level = 0usize;
     while level < 6usize && at(@cx, line, level) == b'#' { level = level + 1usize; }
     if level > 0usize && at(@cx, line, level) == b' ' { level } else { 0usize }
 }
@@ -547,7 +547,7 @@ fn heading_level(@cx: Domain!['k], line: Str['k]) -> usize {
 forall 'k.
 fn attr_name(@cx: Domain!['k], name: Str['k]) -> bool {
     if name.is_empty() { return false; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < name.len() {
         let c = at(@cx, name, i);
         if !((c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') ||
@@ -559,8 +559,8 @@ fn attr_name(@cx: Domain!['k], name: Str['k]) -> bool {
 
 forall 'k.
 fn heading_text(@cx: Domain!['k], source: Str['k]) -> Str['k] {
-    let mut out = Buffer!::new();
-    let mut i = 0usize;
+    var out = Buffer!::new();
+    var i = 0usize;
     while i < source.len() {
         let c = at(@cx, source, i);
         let opening = if c == b'!' && at(@cx, source, i + 1usize) == b'[' { i + 1usize } else { i };
@@ -614,10 +614,10 @@ fn heading_text(@cx: Domain!['k], source: Str['k]) -> Str['k] {
 
 forall 'k.
 fn heading_slug(@cx: Domain!['k], text: Str['k]) -> Str['k] {
-    let mut out = Buffer!::new();
-    let mut pending_dash = false;
-    let mut written = false;
-    let mut i = 0usize;
+    var out = Buffer!::new();
+    var pending_dash = false;
+    var written = false;
+    var i = 0usize;
     while i < text.len() {
         let c = at(@cx, text, i);
         let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z');
@@ -636,22 +636,22 @@ fn heading_slug(@cx: Domain!['k], text: Str['k]) -> Str['k] {
 forall 'k.
 fn heading(@cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], level: usize,
     ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], links: LinkContext['k]) -> Result[Buffer!, Str['k]] {
-    let mut out = out;
-    let mut text = content;
-    let mut id = empty(@cx);
-    let mut classes = Buffer!::new();
-    let mut has_class = false;
+    var out = out;
+    var text = content;
+    var id = empty(@cx);
+    var classes = Buffer!::new();
+    var has_class = false;
     if text.ends_with(&cx, lit(@cx, "}")) {
         match text.find(&cx, lit(@cx, " {"), 0usize) {
             Some(marker) => {
                 let attrs = text.slice(marker + 2usize, text.len() - 1usize);
                 if attrs.is_empty() { classes.dispose(); out.dispose(); return Result::Err.(lit(@cx, "empty heading attributes")); }
                 text = text.slice(0usize, marker);
-                let mut pos = 0usize;
+                var pos = 0usize;
                 while pos < attrs.len() {
                     while pos < attrs.len() && at(@cx, attrs, pos) == b' ' { pos = pos + 1usize; }
                     if pos < attrs.len() {
-                        let mut end = pos;
+                        var end = pos;
                         while end < attrs.len() && at(@cx, attrs, end) != b' ' { end = end + 1usize; }
                         let token = attrs.slice(pos, end);
                         let value = token.slice(1usize, token.len());
@@ -679,7 +679,7 @@ fn heading(@cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], leve
     } else {
         let slug = heading_slug(@cx, plain);
         id = slug;
-        let mut number = 2usize;
+        var number = 2usize;
         while ids.contains(&cx, id) {
             id = Buffer!::new().write(&cx, slug).write_byte(b'-').put(number).save(@cx);
             number = number + 1usize;
@@ -697,7 +697,7 @@ fn heading(@cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], leve
 
 forall 'k.
 fn ordered_marker(@cx: Domain!['k], line: Str['k]) -> usize {
-    let mut i = 0usize;
+    var i = 0usize;
     while at(@cx, line, i) >= b'0' && at(@cx, line, i) <= b'9' { i = i + 1usize; }
     if i > 0usize && at(@cx, line, i) == b'.' && at(@cx, line, i + 1usize) == b' ' { i + 2usize }
     else { 0usize }
@@ -705,7 +705,7 @@ fn ordered_marker(@cx: Domain!['k], line: Str['k]) -> usize {
 
 forall 'k.
 fn list_marker(@cx: Domain!['k], line: Str['k]) -> Option[(usize, usize, bool)] {
-    let mut indent = 0usize;
+    var indent = 0usize;
     while at(@cx, line, indent) == b' ' { indent = indent + 1usize; }
     let marker = line.slice(indent, line.len());
     if starts(@cx, marker, "- ") || starts(@cx, marker, "* ") || starts(@cx, marker, "+ ") {
@@ -719,7 +719,7 @@ fn list_marker(@cx: Domain!['k], line: Str['k]) -> Option[(usize, usize, bool)] 
 
 forall 'k.
 fn quote_line(@cx: Domain!['k], line: Str['k]) -> Option[Str['k]] {
-    let mut indent = 0usize;
+    var indent = 0usize;
     while indent < 4usize && at(@cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize || at(@cx, line, indent) != b'>' { return Option::None; }
     let start = if at(@cx, line, indent + 1usize) == b' ' { indent + 2usize } else { indent + 1usize };
@@ -728,12 +728,12 @@ fn quote_line(@cx: Domain!['k], line: Str['k]) -> Option[Str['k]] {
 
 forall 'k.
 fn fence_open(@cx: Domain!['k], line: Str['k]) -> Option[(u8, usize, usize, Str['k])] {
-    let mut indent = 0usize;
+    var indent = 0usize;
     while at(@cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize { return Option::None; }
     let marker = at(@cx, line, indent);
     if marker != b'`' && marker != b'~' { return Option::None; }
-    let mut end = indent;
+    var end = indent;
     while at(@cx, line, end) == marker { end = end + 1usize; }
     let width = end - indent;
     if width < 3usize { return Option::None; }
@@ -744,10 +744,10 @@ fn fence_open(@cx: Domain!['k], line: Str['k]) -> Option[(u8, usize, usize, Str[
 
 forall 'k.
 fn fence_close(@cx: Domain!['k], line: Str['k], marker: u8, width: usize) -> bool {
-    let mut indent = 0usize;
+    var indent = 0usize;
     while at(@cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize || at(@cx, line, indent) != marker { return false; }
-    let mut end = indent;
+    var end = indent;
     while at(@cx, line, end) == marker { end = end + 1usize; }
     if end - indent < width { return false; }
     while end < line.len() {
@@ -760,7 +760,7 @@ fn fence_close(@cx: Domain!['k], line: Str['k], marker: u8, width: usize) -> boo
 
 forall 'k.
 fn fence_content(@cx: Domain!['k], line: Str['k], indent: usize) -> Str['k] {
-    let mut removed = 0usize;
+    var removed = 0usize;
     while removed < indent && at(@cx, line, removed) == b' ' { removed = removed + 1usize; }
     let content = line.slice(removed, line.len());
     if content.len() > 0usize && at(@cx, content, content.len() - 1usize) == b'\r' {
@@ -777,13 +777,13 @@ fn indented_code(@cx: Domain!['k], line: Str['k]) -> bool {
 
 forall 'k.
 fn thematic_break(@cx: Domain!['k], line: Str['k]) -> bool {
-    let mut indent = 0usize;
+    var indent = 0usize;
     while at(@cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize { return false; }
     let marker = at(@cx, line, indent);
     if marker != b'-' && marker != b'*' && marker != b'_' { return false; }
-    let mut count = 0usize;
-    let mut pos = indent;
+    var count = 0usize;
+    var pos = indent;
     while pos < line.len() {
         let c = at(@cx, line, pos);
         if c == marker { count = count + 1usize; }
@@ -804,12 +804,12 @@ fn paragraph_text_line(@cx: Domain!['k], line: Str['k]) -> bool {
 
 forall 'k.
 fn setext_level(@cx: Domain!['k], line: Str['k]) -> usize {
-    let mut indent = 0usize;
+    var indent = 0usize;
     while at(@cx, line, indent) == b' ' { indent = indent + 1usize; }
     if indent > 3usize { return 0usize; }
     let marker = at(@cx, line, indent);
     if marker != b'=' && marker != b'-' { return 0usize; }
-    let mut pos = indent;
+    var pos = indent;
     while at(@cx, line, pos) == marker { pos = pos + 1usize; }
     while pos < line.len() {
         let c = at(@cx, line, pos);
@@ -821,7 +821,7 @@ fn setext_level(@cx: Domain!['k], line: Str['k]) -> usize {
 
 forall 'k.
 fn setext_after(@cx: Domain!['k], source: Str['k], next: usize) -> Option[(usize, usize, usize)] {
-    let mut pos = next;
+    var pos = next;
     while pos < source.len() {
         let (line, after) = next_line(@cx, source, pos);
         let level = setext_level(@cx, line);
@@ -848,11 +848,11 @@ fn item_paragraph_line(@cx: Domain!['k], line: Str['k]) -> bool {
 forall 'k.
 fn loose_list(@cx: Domain!['k], source: Str['k], next: usize,
     indent: usize, content_indent: usize, ordered: bool, first_content: Str['k]) -> bool {
-    let mut pos = next;
-    let mut blank = false;
-    let mut fenced = false;
-    let mut fence_marker = 0u8;
-    let mut fence_width = 0usize;
+    var pos = next;
+    var blank = false;
+    var fenced = false;
+    var fence_marker = 0u8;
+    var fence_width = 0usize;
     match fence_open(@cx, first_content) {
         Some(parts) => {
             let (marker, width, indent, info) = parts;
@@ -862,7 +862,7 @@ fn loose_list(@cx: Domain!['k], source: Str['k], next: usize,
         },
         None => (),
     }
-    let mut lazy_paragraph = item_paragraph_line(@cx, first_content);
+    var lazy_paragraph = item_paragraph_line(@cx, first_content);
     while pos < source.len() {
         let (line, after) = next_line(@cx, source, pos);
         pos = after;
@@ -870,7 +870,7 @@ fn loose_list(@cx: Domain!['k], source: Str['k], next: usize,
             if !fenced { blank = true; lazy_paragraph = false; }
         }
         else {
-            let mut line_indent = 0usize;
+            var line_indent = 0usize;
             while at(@cx, line, line_indent) == b' ' { line_indent = line_indent + 1usize; }
             if fenced && line_indent >= content_indent {
                 if fence_close(@cx, line.slice(content_indent, line.len()), fence_marker, fence_width) {
@@ -928,7 +928,7 @@ fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
     };
     let loose = loose_list(@cx, source, first_after, indent, content_indent, ordered,
         first.slice(content_indent, first.len()));
-    let mut out = Buffer!::new();
+    var out = Buffer!::new();
     if ordered {
         out = out.write_static("<ol");
         let start_number = first.slice(indent, content_indent - 2usize);
@@ -937,8 +937,8 @@ fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
         }
         out = out.write_static(">\n");
     } else { out = out.write_static("<ul>\n"); }
-    let mut pos = start;
-    let mut gathering = true;
+    var pos = start;
+    var gathering = true;
     while gathering && pos < source.len() {
         let (line, after) = next_line(@cx, source, pos);
         let marker = list_marker(@cx, line);
@@ -958,7 +958,7 @@ fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                 },
                 None => 0usize,
             };
-            let mut body = Buffer!::new();
+            var body = Buffer!::new();
             let segments = ArenaVec::new(@cx);
             let first_raw = raw_line(@cx, source, pos, after);
             let first_content = first_raw.slice(item_content, first_raw.len());
@@ -968,10 +968,10 @@ fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
             }
             body = body.write(&cx, first_content).write_byte(b'\n');
             pos = after;
-            let mut reading_item = true;
-            let mut fenced = false;
-            let mut fence_marker = 0u8;
-            let mut fence_width = 0usize;
+            var reading_item = true;
+            var fenced = false;
+            var fence_marker = 0u8;
+            var fence_width = 0usize;
             match fence_open(@cx, first_content) {
                 Some(parts) => {
                     let (marker, width, indent, info) = parts;
@@ -981,7 +981,7 @@ fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                 },
                 None => (),
             }
-            let mut lazy_paragraph = item_paragraph_line(@cx, first_content);
+            var lazy_paragraph = item_paragraph_line(@cx, first_content);
             while reading_item && pos < source.len() {
                 let (following, next) = next_line(@cx, source, pos);
                 if following.is_empty() {
@@ -989,7 +989,7 @@ fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
                     pos = next;
                     if !fenced { lazy_paragraph = false; }
                 } else {
-                    let mut following_indent = 0usize;
+                    var following_indent = 0usize;
                     while at(@cx, following, following_indent) == b' ' { following_indent = following_indent + 1usize; }
                     let following_marker = list_marker(@cx, following);
                     let next_item = match following_marker {
@@ -1050,20 +1050,20 @@ fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
     ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], depth: usize,
     tight_item: bool) -> Result[Buffer!, Str['k]] {
     if depth >= 32usize { return Result::Err.(lit(@cx, "Markdown containers nested too deeply")); }
-    let mut out = Buffer!::new();
-    let mut pos = 0usize;
-    let mut paragraph = false;
-    let mut paragraph_compact = false;
-    let mut compact_allowed = tight_item;
-    let mut pending_break = false;
-    let mut code = false;
-    let mut code_lang = empty(@cx);
-    let mut code_marker = 0u8;
-    let mut code_width = 0usize;
-    let mut code_indent = 0usize;
-    let mut code_comment = false;
-    let mut table = false;
-    let mut table_aligns: ArenaVec[u8, 'k] = ArenaVec::new(@cx);
+    var out = Buffer!::new();
+    var pos = 0usize;
+    var paragraph = false;
+    var paragraph_compact = false;
+    var compact_allowed = tight_item;
+    var pending_break = false;
+    var code = false;
+    var code_lang = empty(@cx);
+    var code_marker = 0u8;
+    var code_width = 0usize;
+    var code_indent = 0usize;
+    var code_comment = false;
+    var table = false;
+    var table_aligns: ArenaVec[u8, 'k] = ArenaVec::new(@cx);
     while pos < source.len() {
         let line_start = pos;
         let (line, next) = next_line(@cx, source, pos);
@@ -1128,8 +1128,8 @@ fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
             compact_allowed = false;
             out = html_escape(@cx, out.write_static("<pre><code>"),
                 fence_content(@cx, raw.slice(4usize, raw.len()), 0usize)).write_byte(b'\n');
-            let mut pending_blank = 0usize;
-            let mut gathering = true;
+            var pending_blank = 0usize;
+            var gathering = true;
             while gathering && pos < source.len() {
                 let (following, after) = next_line(@cx, source, pos);
                 if following.is_empty() {
@@ -1176,7 +1176,7 @@ fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 paragraph = false;
             }
             compact_allowed = false;
-            let mut quote = Buffer!::new();
+            var quote = Buffer!::new();
             let segments = ArenaVec::new(@cx);
             match quoted {
                 Some(content) => {
@@ -1188,7 +1188,7 @@ fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
                 },
                 None => (),
             }
-            let mut gathering = true;
+            var gathering = true;
             while gathering && pos < source.len() {
                 let (following, after) = next_line(@cx, source, pos);
                 let following_raw = raw_line(@cx, source, pos, after);
@@ -1270,9 +1270,9 @@ fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
             match setext {
                 Some(parts) => {
                     let (level, underline_start, underline_after) = parts;
-                    let mut joined = Buffer!::new();
+                    var joined = Buffer!::new();
                     let segments = ArenaVec::new(@cx);
-                    let mut scan = line_start;
+                    var scan = line_start;
                     while scan < underline_start {
                         let (part, after) = next_line(@cx, source, scan);
                         let content = raw_line(@cx, source, scan, after).trim(&cx);

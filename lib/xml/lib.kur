@@ -29,7 +29,7 @@ fn space(c: u8) -> bool { c == b' ' || c == b'\t' || c == b'\r' || c == b'\n' }
 
 forall 'k.
 fn skip_space(@cx: Domain!['k], text: Str['k], start: usize) -> usize {
-    let mut i = start;
+    var i = start;
     while i < text.len() && space(byte(@cx, text, i)) { i = i + 1usize; }
     i
 }
@@ -75,7 +75,7 @@ fn name(@cx: Domain!['k], text: Str['k], start: usize) -> Result[(Str['k], usize
     if start >= text.len() { return Result::Err.(fail(start, "expected XML name")); }
     let (first, next) = scalar(@cx, text, start)?;
     if !name_start(first) { return Result::Err.(fail(start, "expected XML name")); }
-    let mut i = next;
+    var i = next;
     while i < text.len() {
         let c = byte(@cx, text, i);
         if c == b' ' || c == b'\n' || c == b'\r' || c == b'\t'
@@ -94,7 +94,7 @@ forall 'k.
 fn equal_ci(@cx: Domain!['k], text: Str['k], expected: Str['static]) -> bool {
     let expected = Str::from_static(&cx, expected);
     if text.len() != expected.len() { return false; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < text.len() {
         if lower(byte(@cx, text, i)) != lower(byte(@cx, expected, i)) { return false; }
         i = i + 1usize;
@@ -110,14 +110,14 @@ fn hex_value(c: u8) -> usize {
 
 forall 'k.
 fn reference(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
-    let mut i = start + 1usize;
+    var i = start + 1usize;
     if i >= text.len() { return Result::Err.(fail(start, "unterminated XML reference")); }
     if byte(@cx, text, i) == b'#' {
         i = i + 1usize;
         let hexadecimal = byte(@cx, text, i) == b'x';
         if hexadecimal { i = i + 1usize; }
         let digits = i;
-        let mut code = 0usize;
+        var code = 0usize;
         while i < text.len() && byte(@cx, text, i) != b';' {
             let c = byte(@cx, text, i);
             let part = if hexadecimal { hex_value(c) }
@@ -152,7 +152,7 @@ forall 'k.
 fn quoted(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
     let quote = byte(@cx, text, start);
     if quote != b'\'' && quote != b'"' { return Result::Err.(fail(start, "expected quoted attribute value")); }
-    let mut i = start + 1usize;
+    var i = start + 1usize;
     while i < text.len() {
         let c = byte(@cx, text, i);
         if c == quote { return Result::Ok.(i + 1usize); }
@@ -165,7 +165,7 @@ fn quoted(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error]
 
 forall 'k.
 fn comment(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
-    let mut i = start + 4usize;
+    var i = start + 4usize;
     while i < text.len() {
         if byte(@cx, text, i) == b'-' && byte(@cx, text, i + 1usize) == b'-' {
             if byte(@cx, text, i + 2usize) == b'>' { return Result::Ok.(i + 3usize); }
@@ -179,7 +179,7 @@ fn comment(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error
 
 forall 'k.
 fn cdata(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
-    let mut i = start + 9usize;
+    var i = start + 9usize;
     while i < text.len() {
         if byte(@cx, text, i) == b']' && byte(@cx, text, i + 1usize) == b']'
             && byte(@cx, text, i + 2usize) == b'>' { return Result::Ok.(i + 3usize); }
@@ -193,7 +193,7 @@ forall 'k.
 fn processing_instruction(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
     let (target, after) = name(@cx, text, start + 2usize)?;
     if equal_ci(@cx, target, "xml") { return Result::Err.(fail(start, "XML declaration must be first")); }
-    let mut i = after;
+    var i = after;
     if byte(@cx, text, i) != b'?' && !space(byte(@cx, text, i)) {
         return Result::Err.(fail(i, "expected space after processing instruction target"));
     }
@@ -209,7 +209,7 @@ fn processing_instruction(@cx: Domain!['k], text: Str['k], start: usize) -> Resu
 
 forall 'k.
 fn declaration(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
-    let mut i = start + 5usize;
+    var i = start + 5usize;
     if !space(byte(@cx, text, i)) { return Result::Err.(fail(i, "expected XML version")); }
     i = skip_space(@cx, text, i);
     if !text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "version")) {
@@ -223,8 +223,8 @@ fn declaration(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, E
     if !text.slice(version_start + 1usize, i - 1usize).is(&cx, "1.0") {
         return Result::Err.(fail(version_start, "only XML 1.0 is supported"));
     }
-    let mut seen_encoding = false;
-    let mut seen_standalone = false;
+    var seen_encoding = false;
+    var seen_standalone = false;
     while i < text.len() && !(byte(@cx, text, i) == b'?' && byte(@cx, text, i + 1usize) == b'>') {
         if !space(byte(@cx, text, i)) { return Result::Err.(fail(i, "invalid XML declaration")); }
         i = skip_space(@cx, text, i);
@@ -263,7 +263,7 @@ fn declaration(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, E
 forall 'k.
 fn start_tag(@cx: Domain!['k], text: Str['k], start: usize) -> Result[(Str['k], usize, bool), Error] {
     let (tag, after) = name(@cx, text, start + 1usize)?;
-    let mut i = after;
+    var i = after;
     let attributes = ArenaVec::new(@cx);
     while i < text.len() {
         let c = byte(@cx, text, i);
@@ -278,7 +278,7 @@ fn start_tag(@cx: Domain!['k], text: Str['k], start: usize) -> Result[(Str['k], 
             return Result::Ok.((tag, i + 2usize, true));
         }
         let (attribute, next) = name(@cx, text, i)?;
-        let mut j = 0usize;
+        var j = 0usize;
         while j < attributes.len(&cx) {
             if attribute.eq(&cx, attributes.at(&cx, j)) {
                 return Result::Err.(fail(i, "duplicate XML attribute"));
@@ -304,7 +304,7 @@ fn end_tag(@cx: Domain!['k], text: Str['k], start: usize) -> Result[(Str['k], us
 
 forall 'k.
 fn validate(@cx: Domain!['k], text: Str['k]) -> Result[(), Error] {
-    let mut i = 0usize;
+    var i = 0usize;
     if text.len() >= 3usize && byte(@cx, text, 0usize) == 239u8
         && byte(@cx, text, 1usize) == 187u8 && byte(@cx, text, 2usize) == 191u8 {
         i = 3usize;
@@ -314,7 +314,7 @@ fn validate(@cx: Domain!['k], text: Str['k]) -> Result[(), Error] {
         i = declaration(@cx, text, i)?;
     }
     let open = ArenaVec::new(@cx);
-    let mut root = false;
+    var root = false;
     while i < text.len() {
         if byte(@cx, text, i) != b'<' {
             if open.len(&cx) == 0usize && !space(byte(@cx, text, i)) {
@@ -389,8 +389,8 @@ fn append_reference(@cx: Domain!['k], out: Buffer!, text: Str['k], start: usize,
     if entity.is(&cx, "apos") { return out.write_byte(b'\''); }
     let hexadecimal = byte(@cx, entity, 1usize) == b'x';
     let base = if hexadecimal { 16usize } else { 10usize };
-    let mut i = if hexadecimal { 2usize } else { 1usize };
-    let mut code = 0usize;
+    var i = if hexadecimal { 2usize } else { 1usize };
+    var code = 0usize;
     while i < entity.len() {
         code = code * base + (if hexadecimal { hex_value(byte(@cx, entity, i)) }
             else { (byte(@cx, entity, i) - b'0') as usize });
@@ -419,8 +419,8 @@ fn xml_name(@cx: Domain!['k], tag: Str['k], namespace: Str['k], local: Str['stat
 
 forall 'k.
 fn attribute_text(@cx: Domain!['k], raw: Str['k]) -> Result[Str['k], Error] {
-    let mut out = Buffer!::new();
-    let mut i = 0usize;
+    var out = Buffer!::new();
+    var i = 0usize;
     while i < raw.len() {
         if byte(@cx, raw, i) == b'&' {
             let next = match reference(@cx, raw, i) {
@@ -442,8 +442,8 @@ forall 'k.
 fn named_attribute(@cx: Domain!['k], text: Str['k], tag_start: usize, wanted: Str['k])
     -> Result[Option[Location['k]], Error] {
     let (_, after) = name(@cx, text, tag_start + 1usize)?;
-    let mut i = after;
-    let mut done = false;
+    var i = after;
+    var done = false;
     while i < text.len() && !done {
         i = skip_space(@cx, text, i);
         if byte(@cx, text, i) == b'>' || byte(@cx, text, i) == b'/' { done = true; }
@@ -477,24 +477,24 @@ fn atom_namespace(@cx: Domain!['k], text: Str['k], tag_start: usize, namespace: 
 forall 'k.
 fn locations(@cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k], 'k], Error] {
     let found = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     if text.len() >= 3usize && byte(@cx, text, 0usize) == 239u8
         && byte(@cx, text, 1usize) == 187u8 && byte(@cx, text, 2usize) == 191u8 { i = 3usize; }
     if text.slice(i, text.len()).starts_with(&cx, Str::from_static(&cx, "<?xml"))
         && space(byte(@cx, text, i + 5usize)) { i = declaration(@cx, text, i)?; }
-    let mut active = false;
-    let mut root_seen = false;
-    let mut sitemap = false;
-    let mut atom = false;
-    let mut rss = false;
-    let mut namespace = Str::from_static(&cx, "");
+    var active = false;
+    var root_seen = false;
+    var sitemap = false;
+    var atom = false;
+    var rss = false;
+    var namespace = Str::from_static(&cx, "");
     let open = ArenaVec::new(@cx);
     let base_stack = ArenaVec::new(@cx);
-    let mut active_tag = Str::from_static(&cx, "");
-    let mut depth = 0usize;
-    let mut parts = ArenaVec::new(@cx);
-    let mut offset = 0usize;
-    let mut have_offset = false;
+    var active_tag = Str::from_static(&cx, "");
+    var depth = 0usize;
+    var parts = ArenaVec::new(@cx);
+    var offset = 0usize;
+    var have_offset = false;
     while i < text.len() {
         if byte(@cx, text, i) != b'<' {
             if byte(@cx, text, i) == b'&' {
@@ -511,7 +511,7 @@ fn locations(@cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k], '
                 }
                 if active && depth == 0usize {
                     if !have_offset {
-                        let mut first = start;
+                        var first = start;
                         while first < i && space(byte(@cx, text, first)) { first = first + 1usize; }
                         if first < i { offset = first; have_offset = true; }
                     }
@@ -524,7 +524,7 @@ fn locations(@cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k], '
             let next = cdata(@cx, text, i)?;
             if active && depth == 0usize {
                 if !have_offset {
-                    let mut first = i + 9usize;
+                    var first = i + 9usize;
                     while first < next - 3usize && space(byte(@cx, text, first)) { first = first + 1usize; }
                     if first < next - 3usize { offset = first; have_offset = true; }
                 }
@@ -537,15 +537,15 @@ fn locations(@cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k], '
             let (tag, next) = end_tag(@cx, text, i)?;
             if active {
                 if depth == 0usize && tag.eq(&cx, active_tag) {
-                    let mut value = Buffer!::new();
-                    let mut part = 0usize;
+                    var value = Buffer!::new();
+                    var part = 0usize;
                     while part < parts.len(&cx) {
                         value = value.write(&cx, parts.at(&cx, part));
                         part = part + 1usize;
                     }
                     let raw = value.save(@cx);
-                    let mut start = 0usize;
-                    let mut end = raw.len();
+                    var start = 0usize;
+                    var end = raw.len();
                     while start < end && space(byte(@cx, raw, start)) { start = start + 1usize; }
                     while end > start && space(byte(@cx, raw, end - 1usize)) { end = end - 1usize; }
                     if end > start { found.push(@cx, Location.{ value: raw.slice(start, end), offset, bases: Option::None }); }
@@ -575,7 +575,7 @@ fn locations(@cx: Domain!['k], text: Str['k]) -> Result[ArenaVec[Location['k], '
                 match named_attribute(@cx, text, i, Str::from_static(&cx, "href"))? {
                     Some(location) => {
                         let bases = ArenaVec::new(@cx);
-                        let mut j = 0usize;
+                        var j = 0usize;
                         while j < base_stack.len(&cx) {
                             match base_stack.at(&cx, j) {
                                 Option::Some(base) => bases.push(@cx, base),

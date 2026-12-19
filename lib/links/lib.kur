@@ -85,7 +85,7 @@ forall 'k.
 fn equal_ci(@cx: Domain!['k], text: Str['k], expected: Str['static]) -> bool {
     let expected = lit(@cx, expected);
     if text.len() != expected.len() { return false; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < text.len() {
         if lower(at(@cx, text, i)) != lower(at(@cx, expected, i)) { return false; }
         i = i + 1usize;
@@ -97,7 +97,7 @@ forall 'k.
 fn starts_ci(@cx: Domain!['k], text: Str['k], at_pos: usize, expected: Str['static]) -> bool {
     let expected = lit(@cx, expected);
     if at_pos + expected.len() > text.len() { return false; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < expected.len() {
         if lower(at(@cx, text, at_pos + i)) != lower(at(@cx, expected, i)) { return false; }
         i = i + 1usize;
@@ -108,14 +108,14 @@ fn starts_ci(@cx: Domain!['k], text: Str['k], at_pos: usize, expected: Str['stat
 forall 'k.
 fn scan_srcset(@cx: Domain!['k], value: Str['k], base: usize,
     targets: ArenaVec[LinkTarget['k], 'k]) -> () {
-    let mut pos = 0usize;
+    var pos = 0usize;
     while pos < value.len() {
         while pos < value.len() && (space(at(@cx, value, pos)) || at(@cx, value, pos) == b',') {
             pos = pos + 1usize;
         }
         let start = pos;
         while pos < value.len() && !space(at(@cx, value, pos)) { pos = pos + 1usize; }
-        let mut end = pos;
+        var end = pos;
         while end > start && at(@cx, value, end - 1usize) == b',' { end = end - 1usize; }
         if end > start { targets.push(@cx, LinkTarget.{ value: html_value(@cx, value.slice(start, end)),
             offset: base + start, raw_len: 0usize, bases: Option::None }); }
@@ -128,16 +128,16 @@ fn scan_srcset(@cx: Domain!['k], value: Str['k], base: usize,
 
 forall 'k.
 fn css_value(@cx: Domain!['k], source: Str['k]) -> Str['k] {
-    let mut out = Buffer!::new();
-    let mut pos = 0usize;
+    var out = Buffer!::new();
+    var pos = 0usize;
     while pos < source.len() {
         let c = at(@cx, source, pos);
         if c == b'\\' && pos + 1usize < source.len() {
             pos = pos + 1usize;
             let first = hex(at(@cx, source, pos));
             if first != 255u8 {
-                let mut code = 0usize;
-                let mut digits = 0usize;
+                var code = 0usize;
+                var digits = 0usize;
                 while pos < source.len() && digits < 6usize && hex(at(@cx, source, pos)) != 255u8 {
                     code = code * 16usize + hex(at(@cx, source, pos)) as usize;
                     pos = pos + 1usize;
@@ -170,8 +170,8 @@ fn push_css_target(@cx: Domain!['k], raw: Str['k], offset: usize, entities: bool
 
 forall 'k.
 fn skip_css_space_comments(@cx: Domain!['k], css: Str['k], start: usize) -> usize {
-    let mut pos = start;
-    let mut more = true;
+    var pos = start;
+    var more = true;
     while more {
         while pos < css.len() && space(at(@cx, css, pos)) { pos = pos + 1usize; }
         if at(@cx, css, pos) == b'/' && at(@cx, css, pos + 1usize) == b'*' {
@@ -188,8 +188,8 @@ fn skip_css_space_comments(@cx: Domain!['k], css: Str['k], start: usize) -> usiz
 forall 'k.
 fn scan_css(@cx: Domain!['k], css: Str['k], base: usize, entities: bool,
     targets: ArenaVec[LinkTarget['k], 'k]) -> () {
-    let mut pos = 0usize;
-    let mut depth = 0usize;
+    var pos = 0usize;
+    var depth = 0usize;
     while pos < css.len() {
         let c = at(@cx, css, pos);
         if c == b'{' { depth = depth + 1usize; pos = pos + 1usize; }
@@ -283,11 +283,11 @@ fn scan(@cx: Domain!['k], document: Document['k]) -> Parsed['k] {
     let duplicate_ids = ArenaVec::new(@cx);
     let targets = ArenaVec::new(@cx);
     let source_offsets = ArenaMap::new(@cx);
-    let mut base_href = Option::None;
+    var base_href = Option::None;
     let html = document.html;
-    let mut pos = 0usize;
-    let mut raw = 0usize;
-    let mut raw_start = 0usize;
+    var pos = 0usize;
+    var raw = 0usize;
+    var raw_start = 0usize;
     while pos < html.len() {
         if raw != 0usize {
             if at(@cx, html, pos) == b'<' && at(@cx, html, pos + 1usize) == b'/' &&
@@ -314,14 +314,14 @@ fn scan(@cx: Domain!['k], document: Document['k]) -> Parsed['k] {
         } else {
             let tag_start = pos;
             let source_offset = document.source_tags.get(&cx, tag_start);
-            let mut name_end = pos + 1usize;
+            var name_end = pos + 1usize;
             while name_byte(at(@cx, html, name_end)) { name_end = name_end + 1usize; }
             if name_end == pos + 1usize { pos = pos + 1usize; }
             else {
                 let tag = html.slice(pos + 1usize, name_end);
                 pos = name_end;
-                let mut closed = false;
-                let mut self_closing = false;
+                var closed = false;
+                var self_closing = false;
                 while pos < html.len() && !closed {
                     while space(at(@cx, html, pos)) { pos = pos + 1usize; }
                     let c = at(@cx, html, pos);
@@ -338,8 +338,8 @@ fn scan(@cx: Domain!['k], document: Document['k]) -> Parsed['k] {
                             pos = pos + 1usize;
                             while space(at(@cx, html, pos)) { pos = pos + 1usize; }
                             let quote = at(@cx, html, pos);
-                            let mut value_start = pos;
-                            let mut value_end = pos;
+                            var value_start = pos;
+                            var value_end = pos;
                             if quote == b'"' || quote == b'\'' {
                                 pos = pos + 1usize;
                                 value_start = pos;
@@ -397,7 +397,7 @@ fn scan(@cx: Domain!['k], document: Document['k]) -> Parsed['k] {
             let bases = ArenaVec::new(@cx);
             bases.push(@cx, base);
             let scoped = ArenaVec::new(@cx);
-            let mut i = 0usize;
+            var i = 0usize;
             while i < targets.len(&cx) {
                 let target = targets.at(&cx, i);
                 scoped.push(@cx, LinkTarget.{ value: target.value, offset: target.offset,
@@ -438,16 +438,16 @@ fn utf8(out: Buffer!, code: usize) -> Buffer! {
 
 forall 'k.
 fn html_value(@cx: Domain!['k], source: Str['k]) -> Str['k] {
-    let mut out = Buffer!::new();
-    let mut i = 0usize;
+    var out = Buffer!::new();
+    var i = 0usize;
     while i < source.len() {
         if at(@cx, source, i) == b'&' {
             match source.find_byte(&cx, b';', i + 1usize) {
                 Some(end) => {
                     if end - i <= 12usize {
                         let name = source.slice(i + 1usize, end);
-                        let mut code = 0usize;
-                        let mut valid = true;
+                        var code = 0usize;
+                        var valid = true;
                         if name.is(&cx, "amp") { code = 38usize; }
                         else if name.is(&cx, "lt") { code = 60usize; }
                         else if name.is(&cx, "gt") { code = 62usize; }
@@ -456,7 +456,7 @@ fn html_value(@cx: Domain!['k], source: Str['k]) -> Str['k] {
                         else if at(@cx, name, 0usize) == b'#' {
                             let hexadecimal = at(@cx, name, 1usize) == b'x' || at(@cx, name, 1usize) == b'X';
                             let base = if hexadecimal { 16usize } else { 10usize };
-                            let mut j = if hexadecimal { 2usize } else { 1usize };
+                            var j = if hexadecimal { 2usize } else { 1usize };
                             if j == name.len() { valid = false; }
                             while j < name.len() && valid {
                                 let c = at(@cx, name, j);
@@ -486,8 +486,8 @@ fn html_value(@cx: Domain!['k], source: Str['k]) -> Str['k] {
 
 forall 'k.
 fn decoded(@cx: Domain!['k], source: Str['k]) -> Str['k] {
-    let mut out = Buffer!::new();
-    let mut i = 0usize;
+    var out = Buffer!::new();
+    var i = 0usize;
     while i < source.len() {
         if at(@cx, source, i) == b'%' && i + 2usize < source.len() &&
             hex(at(@cx, source, i + 1usize)) != 255u8 && hex(at(@cx, source, i + 2usize)) != 255u8 {
@@ -502,7 +502,7 @@ forall 'k.
 fn external(@cx: Domain!['k], target: Str['k]) -> bool {
     if target.is_empty() { return false; }
     if at(@cx, target, 0usize) == b'/' && at(@cx, target, 1usize) == b'/' { return true; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < target.len() {
         let c = at(@cx, target, i);
         if c == b':' { return i > 0usize; }
@@ -515,7 +515,7 @@ fn external(@cx: Domain!['k], target: Str['k]) -> bool {
 forall 'k.
 fn site_target(@cx: Domain!['k], target: Str['k], origin: Str['k]) -> Str['k] {
     if origin.is_empty() || target.len() < origin.len() { return target; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < origin.len() {
         if lower(at(@cx, target, i)) != lower(at(@cx, origin, i)) { return target; }
         i = i + 1usize;
@@ -529,8 +529,8 @@ fn site_target(@cx: Domain!['k], target: Str['k], origin: Str['k]) -> Str['k] {
 forall 'k.
 fn uri_path(@cx: Domain!['k], path: Str['k]) -> Str['k] {
     let parts = ArenaVec::new(@cx);
-    let mut start = 0usize;
-    let mut i = 0usize;
+    var start = 0usize;
+    var i = 0usize;
     while i <= path.len() {
         if i == path.len() || at(@cx, path, i) == b'/' {
             let part = path.slice(start, i);
@@ -540,7 +540,7 @@ fn uri_path(@cx: Domain!['k], path: Str['k]) -> Str['k] {
         }
         i = i + 1usize;
     }
-    let mut out = Buffer!::new().write_static("/");
+    var out = Buffer!::new().write_static("/");
     i = 0usize;
     while i < parts.len(&cx) {
         if i > 0usize { out = out.write_byte(b'/'); }
@@ -556,7 +556,7 @@ fn uri_path(@cx: Domain!['k], path: Str['k]) -> Str['k] {
 
 forall 'k.
 fn normalized_uri(@cx: Domain!['k], uri: Str['k]) -> Str['k] {
-    let mut authority_end = 0usize;
+    var authority_end = 0usize;
     if starts_ci(@cx, uri, 0usize, "https://") { authority_end = 8usize; }
     else if starts_ci(@cx, uri, 0usize, "http://") { authority_end = 7usize; }
     else if external(@cx, uri) { return uri; }
@@ -592,7 +592,7 @@ fn resolve_reference(@cx: Domain!['k], base: Str['k], reference: Str['k]) -> Str
         return normalized_uri(@cx, reference);
     }
     let base = normalized_uri(@cx, base);
-    let mut authority_end = 0usize;
+    var authority_end = 0usize;
     if starts_ci(@cx, base, 0usize, "https://") { authority_end = 8usize; }
     else if starts_ci(@cx, base, 0usize, "http://") { authority_end = 7usize; }
     if authority_end > 0usize {
@@ -635,9 +635,9 @@ forall 'k.
 fn scoped_target(@cx: Domain!['k], page_url: Str['k], base_path: Str['k], origin: Str['k],
     bases: ArenaVec[Str['k], 'k], target: Str['k]) -> Str['k] {
     let public_url = prefix(@cx, base_path, page_url);
-    let mut base = if origin.is_empty() { public_url }
+    var base = if origin.is_empty() { public_url }
         else { Buffer!::new().write(&cx, origin).write(&cx, public_url).save(@cx) };
-    let mut i = 0usize;
+    var i = 0usize;
     while i < bases.len(&cx) {
         base = resolve_reference(@cx, base, bases.at(&cx, i));
         i = i + 1usize;
@@ -647,7 +647,7 @@ fn scoped_target(@cx: Domain!['k], page_url: Str['k], base_path: Str['k], origin
 
 forall 'k.
 fn parent(@cx: Domain!['k], path: Str['k]) -> Str['k] {
-    let mut i = path.len();
+    var i = path.len();
     while i > 0usize {
         i = i - 1usize;
         if at(@cx, path, i) == b'/' { return path.slice(0usize, i + 1usize); }
@@ -658,8 +658,8 @@ fn parent(@cx: Domain!['k], path: Str['k]) -> Str['k] {
 forall 'k.
 fn normalized(@cx: Domain!['k], path: Str['k]) -> Option[Str['k]] {
     let parts: ArenaVec[Str['k], 'k] = ArenaVec::new(@cx);
-    let mut start = 0usize;
-    let mut i = 0usize;
+    var start = 0usize;
+    var i = 0usize;
     while i <= path.len() {
         if i == path.len() || at(@cx, path, i) == b'/' {
             let part = path.slice(start, i);
@@ -673,8 +673,8 @@ fn normalized(@cx: Domain!['k], path: Str['k]) -> Option[Str['k]] {
         }
         i = i + 1usize;
     }
-    let mut out = Buffer!::new().write_static("/");
-    let mut j = 0usize;
+    var out = Buffer!::new().write_static("/");
+    var j = 0usize;
     while j < parts.len(&cx) {
         if j > 0usize { out = out.write_static("/"); }
         out = out.write(&cx, parts.at(&cx, j));
@@ -688,8 +688,8 @@ fn hex_digit(value: u8) -> u8 { if value < 10u8 { b'0' + value } else { b'A' + v
 
 forall 'k.
 fn css_asset_path(@cx: Domain!['k], path: Str['k]) -> Buffer! {
-    let mut out = Buffer!::new();
-    let mut i = 0usize;
+    var out = Buffer!::new();
+    var i = 0usize;
     while i < path.len() {
         let c = at(@cx, path, i);
         let plain = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
@@ -706,10 +706,10 @@ forall 'k.
 fn css_key(@cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_path: Str['k])
     -> Option[Str['k]] {
     if external(@cx, value) { return Option::None; }
-    let mut end = value.len();
+    var end = value.len();
     match value.find_byte(&cx, b'?', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
     match value.find_byte(&cx, b'#', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
-    let mut path = value.slice(0usize, end);
+    var path = value.slice(0usize, end);
     if path.is_empty() { return Option::None; }
     if at(@cx, path, 0usize) == b'/' {
         if !base_path.is_empty() && path.starts_with(&cx, base_path)
@@ -731,7 +731,7 @@ fn css_replacement(@cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_pa
         Some(found) => found,
         None => return Option::None,
     };
-    let mut end = value.len();
+    var end = value.len();
     match value.find_byte(&cx, b'?', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
     match value.find_byte(&cx, b'#', 0usize) { Option::Some(at_pos) => if at_pos < end { end = at_pos; }, Option::None => (), }
     Option::Some.(css_asset_path(@cx, prefix(@cx, base_path, hashed))
@@ -744,7 +744,7 @@ fn css_dependencies(@cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_pat
     let targets = ArenaVec::new(@cx);
     scan_css(@cx, css, 0usize, false, targets);
     let dependencies = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < targets.len(&cx) {
         let target = targets.at(&cx, i);
         match css_key(@cx, target.value, sheet_url, base_path) {
@@ -762,9 +762,9 @@ fn rewrite_css(@cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: St
     asset_urls: ArenaMap[Str['k], Str['k], 'k]) -> Str['k] {
     let targets = ArenaVec::new(@cx);
     scan_css(@cx, css, 0usize, false, targets);
-    let mut out = Buffer!::new();
-    let mut cursor = 0usize;
-    let mut i = 0usize;
+    var out = Buffer!::new();
+    var cursor = 0usize;
+    var i = 0usize;
     while i < targets.len(&cx) {
         let target = targets.at(&cx, i);
         i = i + 1usize;
@@ -783,7 +783,7 @@ fn rewrite_css(@cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: St
 
 forall 'k.
 fn output_path(@cx: Domain!['k], root: Str['k], path: Str['k]) -> Str['k] {
-    let mut out = Buffer!::new().write(&cx, root).write_static("/");
+    var out = Buffer!::new().write(&cx, root).write_static("/");
     if path.len() > 1usize { out = out.write(&cx, path.slice(1usize, path.len())); }
     if path.ends_with(&cx, lit(@cx, "/")) { out = out.write_static("index.html"); }
     out.save(@cx)
@@ -791,9 +791,9 @@ fn output_path(@cx: Domain!['k], root: Str['k], path: Str['k]) -> Str['k] {
 
 forall 'k.
 fn location(@cx: Domain!['k], source: Str['k], offset: usize) -> (usize, usize) {
-    let mut line = 1usize;
-    let mut column = 1usize;
-    let mut i = 0usize;
+    var line = 1usize;
+    var column = 1usize;
+    var i = 0usize;
     while i < offset {
         let c = at(@cx, source, i);
         if c == b'\n' { line = line + 1usize; column = 1usize; }
@@ -839,7 +839,7 @@ fn broken(@cx: Domain!['k], page: Parsed['k], target: LinkTarget['k]) -> Buffer!
 
 forall 'k.
 fn duplicate_id(@cx: Domain!['k], page: Parsed['k], duplicate: DuplicateId['k]) -> Buffer! {
-    let mut out = Buffer!::new().write_static("krayon: ").write(&cx, page.source)
+    var out = Buffer!::new().write_static("krayon: ").write(&cx, page.source)
         .write_static(": duplicate HTML ID: ").write(&cx, duplicate.value);
     let current_source = markdown_location(@cx, page, duplicate.offset);
     match current_source {
@@ -892,7 +892,7 @@ fn invalid_link(@cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
     let original_path = local_target.slice(0usize, query);
     let fragment = if hash < local_target.len() { decoded(@cx, local_target.slice(hash + 1usize, local_target.len())) }
         else { lit(@cx, "") };
-    let mut path = original_path;
+    var path = original_path;
     if path.is_empty() { path = page.url; }
     else if at(@cx, path, 0usize) == b'/' {
         if !base_path.is_empty() {
@@ -911,7 +911,7 @@ fn invalid_link(@cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
     let output = output_path(@cx, root, path);
     if !outputs.contains(&cx, output) { return true; }
     if !fragment.is_empty() && output.ends_with(&cx, lit(@cx, ".html")) {
-        let mut k = 0usize;
+        var k = 0usize;
         while k < pages.len(&cx) {
             let candidate = pages.at(&cx, k);
             if candidate.output.eq(&cx, output) { return !candidate.ids.contains(&cx, fragment); }
@@ -926,7 +926,7 @@ fn validate(@cx: Domain!['k], documents: ArenaVec[Document['k], 'k], stylesheets
     xml_documents: ArenaVec[XmlDocument['k], 'k],
     outputs: ArenaMap[Str['k], Str['k], 'k], root: Str['k], base_path: Str['k], origin: Str['k]) -> Result[(), Buffer!] {
     let pages: ArenaVec[Parsed['k], 'k] = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < documents.len(&cx) {
         pages.push(@cx, scan(@cx, documents.at(&cx, i)));
         i = i + 1usize;
@@ -941,12 +941,12 @@ fn validate(@cx: Domain!['k], documents: ArenaVec[Document['k], 'k], stylesheets
         pages.push(@cx, scan_xml(@cx, xml_documents.at(&cx, i)));
         i = i + 1usize;
     }
-    let mut errors = Buffer!::new();
-    let mut count = 0usize;
+    var errors = Buffer!::new();
+    var count = 0usize;
     i = 0usize;
     while i < pages.len(&cx) {
         let page = pages.at(&cx, i);
-        let mut j = 0usize;
+        var j = 0usize;
         while j < page.duplicate_ids.len(&cx) {
             errors = errors.put(duplicate_id(@cx, page, page.duplicate_ids.at(&cx, j)));
             count = count + 1usize;

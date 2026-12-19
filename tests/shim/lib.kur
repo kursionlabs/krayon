@@ -76,7 +76,7 @@ fn check(@cx: Domain!['k], root: Str['k]) -> i32 {
 
 fn main(args: Args) -> i32 {
     let exists 'k. cx = Domain!::new(hash_seed());
-    let mut cx = cx;
+    var cx = cx;
     let code = match args.bytes(1usize) {
         Option::Some(bytes) => check(@cx, Str::from_static(&cx, bytes)),
         Option::None => 1i32,

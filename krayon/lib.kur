@@ -24,7 +24,7 @@ fn main(args: Args) -> i32 {
         return 2i32;
     }
     let exists 'k. cx = Domain!::new(hash_seed());
-    let mut cx = cx;
+    var cx = cx;
     let command = match args.bytes(1usize) {
         Some(s) => Str::from_static(&cx, s),
         None => Str::from_static(&cx, ""),
@@ -35,7 +35,7 @@ fn main(args: Args) -> i32 {
         cx.dispose();
         return 2i32;
     }
-    let mut root = Str::from_static(&cx, ".");
+    var root = Str::from_static(&cx, ".");
     if command.is(&cx, "init") {
         if args.len() > 3usize {
             usage();
@@ -64,13 +64,13 @@ fn main(args: Args) -> i32 {
             Err(message) => { stderr().put(message).dispose().ignore(); 1i32 },
         };
     }
-    let mut have_root = false;
-    let mut include_drafts = false;
-    let mut json = false;
-    let mut port = Option::None;
-    let mut have_overlay = false;
-    let mut overlay = Str::from_static(&cx, "");
-    let mut i = 2usize;
+    var have_root = false;
+    var include_drafts = false;
+    var json = false;
+    var port = Option::None;
+    var have_overlay = false;
+    var overlay = Str::from_static(&cx, "");
+    var i = 2usize;
     while i < args.len() {
         let argument = match args.bytes(i) {
             Some(s) => Str::from_static(&cx, s),

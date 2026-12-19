@@ -32,8 +32,8 @@ fn hex_digit(value: u8) -> u8 {
 }
 
 fn push_hex_word(out: Buffer!, word: u32) -> Buffer! {
-    let mut out = out;
-    let mut i = 8usize;
+    var out = out;
+    var i = 8usize;
     while i > 0usize {
         i = i - 1usize;
         out = out.write_byte(hex_digit(((word >> ((i as u32) * 4u32)) & 15u32) as u8));
@@ -43,8 +43,8 @@ fn push_hex_word(out: Buffer!, word: u32) -> Buffer! {
 
 forall 'k.
 fn constant(@cx: Domain!['k], digits: Str['k], index: usize) -> u32 {
-    let mut value = 0u32;
-    let mut i = index * 8usize;
+    var value = 0u32;
+    var i = index * 8usize;
     while i < index * 8usize + 8usize {
         value = (value << 4u32) | hex_value(digits.byte_or_zero(&cx, i));
         i = i + 1usize;
@@ -66,7 +66,7 @@ fn new_hash(@cx: Domain!['k]) -> Hasher['k] {
         .write_static("748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2")
         .save(@cx);
     let rounds = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < 64usize {
         rounds.push(@cx, constant(@cx, constants, i));
         i = i + 1usize;
@@ -86,10 +86,10 @@ fn new_hash(@cx: Domain!['k]) -> Hasher['k] {
 
 forall 'k.
 fn compress(@cx: Domain!['k], hash: Hasher['k]) -> () {
-    let mut i = 0usize;
+    var i = 0usize;
     while i < 16usize {
-        let mut word = 0u32;
-        let mut j = 0usize;
+        var word = 0u32;
+        var j = 0usize;
         while j < 4usize {
             word = (word << 8u32) | (hash.pending.at(&cx, i * 4usize + j) as u32);
             j = j + 1usize;
@@ -106,14 +106,14 @@ fn compress(@cx: Domain!['k], hash: Hasher['k]) -> () {
         let previous = hash.schedule.replace(@cx, i, word);
         i = i + 1usize;
     }
-    let mut a = hash.state.at(&cx, 0usize);
-    let mut b = hash.state.at(&cx, 1usize);
-    let mut c = hash.state.at(&cx, 2usize);
-    let mut d = hash.state.at(&cx, 3usize);
-    let mut e = hash.state.at(&cx, 4usize);
-    let mut f = hash.state.at(&cx, 5usize);
-    let mut g = hash.state.at(&cx, 6usize);
-    let mut h = hash.state.at(&cx, 7usize);
+    var a = hash.state.at(&cx, 0usize);
+    var b = hash.state.at(&cx, 1usize);
+    var c = hash.state.at(&cx, 2usize);
+    var d = hash.state.at(&cx, 3usize);
+    var e = hash.state.at(&cx, 4usize);
+    var f = hash.state.at(&cx, 5usize);
+    var g = hash.state.at(&cx, 6usize);
+    var h = hash.state.at(&cx, 7usize);
     i = 0usize;
     while i < 64usize {
         let s1 = rotate(e, 6u32) ^ rotate(e, 11u32) ^ rotate(e, 25u32);
@@ -144,9 +144,9 @@ fn compress(@cx: Domain!['k], hash: Hasher['k]) -> () {
 
 forall 'k, 'b, C where Read[C -> 'b].
 fn hash_bytes(@cx: Domain!['k], hash: Hasher['k], &read: C, bytes: Str['b]) -> Hasher['k] {
-    let mut used = hash.used;
-    let mut total = hash.total;
-    let mut i = 0usize;
+    var used = hash.used;
+    var total = hash.total;
+    var i = 0usize;
     let count = bytes.len();
     while i < count {
         let value = bytes.at(&read, i);
@@ -170,7 +170,7 @@ fn absorb(@cx: Domain!['k], hash: Hasher['k], used: usize, value: u8) -> usize {
 forall 'k.
 fn finish_hash(@cx: Domain!['k], hash: Hasher['k]) -> Str['k] {
     let bits = hash.total * 8u64;
-    let mut used = hash.used;
+    var used = hash.used;
     let previous = hash.pending.replace(@cx, used, 128u8);
     used = used + 1usize;
     if used > 56usize {
@@ -185,14 +185,14 @@ fn finish_hash(@cx: Domain!['k], hash: Hasher['k]) -> Str['k] {
         let previous = hash.pending.replace(@cx, used, 0u8);
         used = used + 1usize;
     }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < 8usize {
         let value = ((bits >> (((7usize - i) as u64) * 8u64)) & 255u64) as u8;
         let previous = hash.pending.replace(@cx, 56usize + i, value);
         i = i + 1usize;
     }
     compress(@cx, hash);
-    let mut result = Buffer!::new();
+    var result = Buffer!::new();
     i = 0usize;
     while i < 8usize {
         result = push_hex_word(result, hash.state.at(&cx, i));
@@ -203,9 +203,9 @@ fn finish_hash(@cx: Domain!['k], hash: Hasher['k]) -> Str['k] {
 
 forall 'k.
 fn digest_hex(@cx: Domain!['k], contents: Str['k]) -> Str['k] {
-    let mut hash = new_hash(@cx);
-    let mut used = 0usize;
-    let mut i = 0usize;
+    var hash = new_hash(@cx);
+    var used = 0usize;
+    var i = 0usize;
     while i < contents.len() {
         used = absorb(@cx, hash, used, contents.byte_or_zero(&cx, i));
         i = i + 1usize;
@@ -219,10 +219,10 @@ fn digest_hex(@cx: Domain!['k], contents: Str['k]) -> Str['k] {
 forall 'k.
 fn digest_file(@cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error!] {
     let opened = File!::open_read(&cx, path)?;
-    let mut opened = opened.input();
-    let mut chunk = Buffer!::with_capacity(65536usize);
-    let mut hash = new_hash(@cx);
-    let mut going = true;
+    var opened = opened.input();
+    var chunk = Buffer!::with_capacity(65536usize);
+    var hash = new_hash(@cx);
+    var going = true;
     while going {
         let count = match opened.@read_exact(@chunk, 65536usize) {
             Ok(n) => n,
@@ -235,7 +235,7 @@ fn digest_file(@cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error!] {
         };
         if count == 0usize { going = false; }
         else {
-            let mut exists 'b. (tag, bytes, restore) = chunk.open();
+            var exists 'b. (tag, bytes, restore) = chunk.open();
             hash = hash_bytes(@cx, hash, &tag, bytes.as_str());
             chunk = restore.discharge(tag).clear();
             if count < 65536usize { going = false; }

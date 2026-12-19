@@ -22,11 +22,11 @@ fn valid_origin(@cx: Domain!['k], value: Str['k]) -> bool {
         else if value.starts_with(&cx, Str::from_static(&cx, "http://")) { 7usize }
         else { return false; };
     if start >= value.len() { return false; }
-    let mut i = start;
+    var i = start;
     if value.byte_or_zero(&cx, i) == b'[' {
         i = i + 1usize;
         let host_start = i;
-        let mut colons = 0usize;
+        var colons = 0usize;
         while i < value.len() && value.byte_or_zero(&cx, i) != b']' {
             let c = value.byte_or_zero(&cx, i);
             let hex = (c >= b'0' && c <= b'9') || (c >= b'a' && c <= b'f') || (c >= b'A' && c <= b'F');
@@ -37,7 +37,7 @@ fn valid_origin(@cx: Domain!['k], value: Str['k]) -> bool {
         if i == value.len() || i == host_start || colons < 2usize { return false; }
         i = i + 1usize;
     } else {
-        let mut label_start = i;
+        var label_start = i;
         while i < value.len() && value.byte_or_zero(&cx, i) != b':' {
             let c = value.byte_or_zero(&cx, i);
             if c == b'.' {
@@ -52,7 +52,7 @@ fn valid_origin(@cx: Domain!['k], value: Str['k]) -> bool {
     if i == value.len() { return true; }
     i = i + 1usize;
     if i == value.len() { return false; }
-    let mut port = 0usize;
+    var port = 0usize;
     while i < value.len() {
         let c = value.byte_or_zero(&cx, i);
         if c < b'0' || c > b'9' { return false; }

@@ -105,8 +105,8 @@ fn lit(@cx: Domain!['k], s: Str['static]) -> Str['k] { Str::from_static(&cx, s) 
 // A standalone marker outside a fenced block splits the rendered excerpt.
 forall 'k.
 fn markdown_excerpt_source(@cx: Domain!['k], source: Str['k]) -> Option[Str['k]] {
-    let mut pos = 0usize;
-    let mut code = false;
+    var pos = 0usize;
+    var code = false;
     while pos < source.len() {
         let start = pos;
         let end = match source.find_byte(&cx, b'\n', pos) {
@@ -144,9 +144,9 @@ fn report_template(@cx: Domain!['k], detail: Str['k]) -> Buffer! {
 forall 'k.
 fn report_generated(@cx: Domain!['k], source: SourcePage['k], rendered: Str['k],
     kind: Str['static], offset: usize, detail: Str['static]) -> Buffer! {
-    let mut line = 1usize;
-    let mut column = 1usize;
-    let mut i = 0usize;
+    var line = 1usize;
+    var column = 1usize;
+    var i = 0usize;
     while i < offset {
         let c = rendered.byte_or_zero(&cx, i);
         if c == b'\n' { line = line + 1usize; column = 1usize; }
@@ -216,7 +216,7 @@ fn init(@cx: Domain!['k], root: Str['k]) -> Result[(), Buffer!] {
                 Ok(directory) => directory,
                 Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot list", root)); },
             };
-            let mut opened = opened;
+            var opened = opened;
             let first = opened.@next();
             match first {
                 Err(e) => {
@@ -266,8 +266,8 @@ forall 'k.
 fn safe_path(@cx: Domain!['k], path: Str['k], absolute: bool) -> bool {
     if path.is_empty() { return false; }
     if absolute != (byte(@cx, path, 0usize) == b'/') { return false; }
-    let mut start = if absolute { 1usize } else { 0usize };
-    let mut i = start;
+    var start = if absolute { 1usize } else { 0usize };
+    var i = start;
     while i <= path.len() {
         if i == path.len() || byte(@cx, path, i) == b'/' {
             let part = path.slice(start, i);
@@ -303,7 +303,7 @@ fn read_config(@cx: Domain!['k], root: Str['k]) -> Result[Config['k], Buffer!] {
     match parse(@cx, text) {
         Err(e) => Result::Err.(report_detail(@cx, file, lit(@cx, e.message))),
         Ok(values) => {
-            let mut i = 0usize;
+            var i = 0usize;
             while i < values.positions(&cx) {
                 match values.key_at(&cx, i) {
                     None => (),
@@ -328,7 +328,7 @@ fn read_config(@cx: Domain!['k], root: Str['k]) -> Result[Config['k], Buffer!] {
                         else if !safe_path(@cx, path, true) || byte(@cx, path, path.len() - 1usize) == b'/' {
                             return Result::Err.(report(@cx, "unsafe base_path", path));
                         } else {
-                            let mut j = 0usize;
+                            var j = 0usize;
                             while j < path.len() {
                                 let c = byte(@cx, path, j);
                                 let allowed = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
@@ -380,7 +380,7 @@ fn read_config(@cx: Domain!['k], root: Str['k]) -> Result[Config['k], Buffer!] {
                         Some(items) => items,
                         None => return Result::Err.(report(@cx, "exclude must be an array of paths", file)),
                     };
-                    let mut j = 0usize;
+                    var j = 0usize;
                     while j < rules.len(&cx) {
                         let rule = match rules.at(&cx, j).as_string() {
                             Some(path) => path,
@@ -491,7 +491,7 @@ fn add_aliases(@cx: Domain!['k], build: Build['k], file: Str['k],
             None => return Result::Err.(report_detail(@cx, file, lit(@cx, "aliases must be an array of URLs"))),
         },
     };
-    let mut i = 0usize;
+    var i = 0usize;
     while i < aliases.len(&cx) {
         let label = Buffer!::new().write(&cx, file).write_static(" [alias ")
             .put(i + 1usize).write_static("]").save(@cx);
@@ -509,8 +509,8 @@ fn add_aliases(@cx: Domain!['k], build: Build['k], file: Str['k],
 
 forall 'k.
 fn escape_redirect(@cx: Domain!['k], out: Buffer!, value: Str['k]) -> Buffer! {
-    let mut out = out;
-    let mut i = 0usize;
+    var out = out;
+    var i = 0usize;
     while i < value.len() {
         let c = byte(@cx, value, i);
         out = if c == b'&' { out.write_static("&amp;") }
@@ -526,11 +526,11 @@ fn escape_redirect(@cx: Domain!['k], out: Buffer!, value: Str['k]) -> Buffer! {
 
 forall 'k.
 fn write_redirects(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.redirects.len(&cx) {
         let redirect = build.redirects.at(&cx, i);
         let target = prefix(@cx, build.base_path, redirect.target);
-        let mut html = Buffer!::new().write_static("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">")
+        var html = Buffer!::new().write_static("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">")
             .write_static("<meta name=\"robots\" content=\"noindex\">")
             .write_static("<meta http-equiv=\"refresh\" content=\"0; url=");
         html = escape_redirect(@cx, html, target).write_static("\"></head><body><p>This page moved to ")
@@ -557,8 +557,8 @@ fn layout_name(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k]) -> 
 
 forall 'k.
 fn site_value(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], path: Str['k]) -> Option[TomlValue['k]] {
-    let mut table = data;
-    let mut remaining = path;
+    var table = data;
+    var remaining = path;
     while true {
         match remaining.find_byte(&cx, b'.', 0usize) {
             Some(dot) => {
@@ -595,8 +595,8 @@ forall 'k.
 fn permalink_pattern(@cx: Domain!['k], pattern: Str['k], record: ArenaMap[Str['k], TomlValue['k], 'k],
     field_prefix: Str['static])
     -> Result[Str['k], Str['k]] {
-    let mut out = Buffer!::new();
-    let mut pos = 0usize;
+    var out = Buffer!::new();
+    var pos = 0usize;
     while pos < pattern.len() {
         let opening = match pattern.find(&cx, lit(@cx, "{{"), pos) {
             Some(at) => at,
@@ -642,7 +642,7 @@ forall 'k.
 fn generated_fields(@cx: Domain!['k], defaults: ArenaMap[Str['k], TomlValue['k], 'k],
     record: ArenaMap[Str['k], TomlValue['k], 'k]) -> ArenaMap[Str['k], TomlValue['k], 'k] {
     let fields = ArenaMap::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < defaults.positions(&cx) {
         match defaults.key_at(&cx, i) {
             None => (),
@@ -673,7 +673,7 @@ forall 'k.
 fn merge_defaults(@cx: Domain!['k], inherited: ArenaMap[Str['k], TomlValue['k], 'k],
     local: ArenaMap[Str['k], TomlValue['k], 'k]) -> ArenaMap[Str['k], TomlValue['k], 'k] {
     let fields = ArenaMap::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < inherited.positions(&cx) {
         match inherited.key_at(&cx, i) {
             Some(key) => match inherited.get(&cx, key) {
@@ -708,7 +708,7 @@ fn directory_defaults(@cx: Domain!['k], build: Build['k], relative: Str['k],
         Ok(fields) => fields,
         Err(error) => return Result::Err.(report_detail(@cx, file, lit(@cx, error.message))),
     };
-    let mut i = 0usize;
+    var i = 0usize;
     while i < local.positions(&cx) {
         match local.key_at(&cx, i) {
             Some(key) => if key.is(&cx, "permalink") || key.is(&cx, "generate")
@@ -762,7 +762,7 @@ fn generate_pages(@cx: Domain!['k], build: Build['k], file: Str['k], template_pa
         Some(array) => array,
         None => return Result::Err.(report_detail(@cx, file, lit(@cx, "generate source must be an array"))),
     };
-    let mut i = 0usize;
+    var i = 0usize;
     while i < items.len(&cx) {
         let label = Buffer!::new().write(&cx, file).write_static(" [item ")
             .put(i + 1usize).write_static("]").save(@cx);
@@ -964,7 +964,7 @@ fn paginate_pages(@cx: Domain!['k], build: Build['k], file: Str['k], template_pa
     let all = select_records(@cx, all, template_page.data, file)?;
     let count = all.len(&cx);
     let pages = if count == 0usize { 1usize } else { (count - 1usize) / page_size + 1usize };
-    let mut number = 1usize;
+    var number = 1usize;
     while number <= pages {
         let label = Buffer!::new().write(&cx, file).write_static(" [page ")
             .put(number).write_static("]").save(@cx);
@@ -973,7 +973,7 @@ fn paginate_pages(@cx: Domain!['k], build: Build['k], file: Str['k], template_pa
         claim(@cx, build, destination, label)?;
         let items = ArenaVec::new(@cx);
         let start = (number - 1usize) * page_size;
-        let mut i = start;
+        var i = start;
         while i < count && i - start < page_size {
             items.push(@cx, all.at(&cx, i));
             i = i + 1usize;
@@ -1130,12 +1130,12 @@ fn strip_source_markers(@cx: Domain!['k], html: Str['k], body_len: usize)
     -> (Str['k], ArenaMap[usize, usize, 'k]) {
     let positions = ArenaMap::new(@cx);
     let prefix = lit(@cx, "<!--krayon-md-source:");
-    let mut clean = Buffer!::new();
-    let mut i = 0usize;
+    var clean = Buffer!::new();
+    var i = 0usize;
     while i < html.len() {
         if html.slice(i, html.len()).starts_with(&cx, prefix) {
             let digits_start = i + prefix.len();
-            let mut end = digits_start;
+            var end = digits_start;
             while end < html.len() && byte(@cx, html, end) >= b'0' && byte(@cx, html, end) <= b'9' {
                 end = end + 1usize;
             }
@@ -1185,7 +1185,7 @@ fn render_page(@cx: Domain!['k], build: Build['k], source: SourcePage['k]) -> Re
                     return Result::Err.(report_detail(@cx, source.file, lit(@cx, "headings is a reserved Markdown page field")));
                 }
                 let headings = ArenaVec::new(@cx);
-                let mut i = 0usize;
+                var i = 0usize;
                 while i < found.len(&cx) {
                     let heading = found.at(&cx, i);
                     let fields = ArenaMap::new(@cx);
@@ -1232,8 +1232,8 @@ fn render_page(@cx: Domain!['k], build: Build['k], source: SourcePage['k]) -> Re
 
 forall 'k.
 fn valid_glob(@cx: Domain!['k], path: Str['k]) -> bool {
-    let mut start = 0usize;
-    let mut i = 0usize;
+    var start = 0usize;
+    var i = 0usize;
     while i <= path.len() {
         if i == path.len() || byte(@cx, path, i) == b'/' {
             let segment = path.slice(start, i);
@@ -1250,10 +1250,10 @@ fn valid_glob(@cx: Domain!['k], path: Str['k]) -> bool {
 
 forall 'k.
 fn segment_glob(@cx: Domain!['k], pattern: Str['k], name: Str['k]) -> bool {
-    let mut p = 0usize;
-    let mut n = 0usize;
-    let mut star: Option[usize] = Option::None;
-    let mut retry = 0usize;
+    var p = 0usize;
+    var n = 0usize;
+    var star: Option[usize] = Option::None;
+    var retry = 0usize;
     while n < name.len() {
         if p < pattern.len() && byte(@cx, pattern, p) == byte(@cx, name, n)
             && byte(@cx, pattern, p) != b'*' { p = p + 1usize; n = n + 1usize; }
@@ -1275,8 +1275,8 @@ fn segment_glob(@cx: Domain!['k], pattern: Str['k], name: Str['k]) -> bool {
 forall 'k.
 fn glob_parts(@cx: Domain!['k], value: Str['k]) -> ArenaVec[Str['k], 'k] {
     let parts = ArenaVec::new(@cx);
-    let mut start = 0usize;
-    let mut i = 0usize;
+    var start = 0usize;
+    var i = 0usize;
     while i <= value.len() {
         if i == value.len() || byte(@cx, value, i) == b'/' {
             parts.push(@cx, value.slice(start, i));
@@ -1291,11 +1291,11 @@ forall 'k.
 fn path_glob(@cx: Domain!['k], pattern: Str['k], path: Str['k]) -> bool {
     let pattern_parts = glob_parts(@cx, pattern);
     let path_parts = glob_parts(@cx, path);
-    let mut previous = ArenaVec::new(@cx);
+    var previous = ArenaVec::new(@cx);
     previous.push(@cx, true);
-    let mut j = 0usize;
+    var j = 0usize;
     while j < path_parts.len(&cx) { previous.push(@cx, false); j = j + 1usize; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < pattern_parts.len(&cx) {
         let segment = pattern_parts.at(&cx, i);
         let row = ArenaVec::new(@cx);
@@ -1316,7 +1316,7 @@ fn path_glob(@cx: Domain!['k], pattern: Str['k], path: Str['k]) -> bool {
 
 forall 'k.
 fn excluded(@cx: Domain!['k], rules: ArenaVec[Str['k], 'k], relative: Str['k], is_directory: bool) -> bool {
-    let mut i = 0usize;
+    var i = 0usize;
     while i < rules.len(&cx) {
         let rule = rules.at(&cx, i);
         if rule.ends_with(&cx, lit(@cx, "/")) {
@@ -1348,8 +1348,8 @@ fn scan_pages(@cx: Domain!['k], build: Build['k], relative: Str['k], depth: usiz
         Ok(directory) => directory,
         Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot list", directory)); },
     };
-    let mut directory = directory;
-    let mut going = true;
+    var directory = directory;
+    var going = true;
     while going {
         match directory.@next() {
             Err(e) => { e.dispose(); directory.dispose().ignore(); return Result::Err.(report(@cx, "cannot list", relative)); },
@@ -1385,9 +1385,9 @@ fn scan_pages(@cx: Domain!['k], build: Build['k], relative: Str['k], depth: usiz
 
 forall 'k.
 fn fingerprint_name_hash(@cx: Domain!['k], relative: Str['k], hash: Str['k]) -> Str['k] {
-    let mut dot = relative.len();
-    let mut i = relative.len();
-    let mut found = false;
+    var dot = relative.len();
+    var i = relative.len();
+    var found = false;
     while i > 0usize && !found {
         i = i - 1usize;
         if byte(@cx, relative, i) == b'/' { found = true; }
@@ -1417,8 +1417,8 @@ fn scan_assets(@cx: Domain!['k], build: Build['k], relative: Str['k], depth: usi
         Ok(directory) => directory,
         Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot list", path)); },
     };
-    let mut opened = opened;
-    let mut going = true;
+    var opened = opened;
+    var going = true;
     while going {
         match opened.@next() {
             Err(e) => { e.dispose(); opened.dispose().ignore(); return Result::Err.(report(@cx, "cannot list", relative)); },
@@ -1474,7 +1474,7 @@ fn fingerprint_stylesheet(@cx: Domain!['k], build: Build['k], url: Str['k],
     let source = join(@cx, build.source, url.slice(1usize, url.len()));
     let contents = load(@cx, source)?;
     let dependencies = css_dependencies(@cx, contents, url, build.base_path, build.asset_urls);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < dependencies.len(&cx) {
         fingerprint_stylesheet(@cx, build, dependencies.at(&cx, i), states, depth + 1usize)?;
         i = i + 1usize;
@@ -1491,7 +1491,7 @@ forall 'k.
 fn fingerprint_stylesheets(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
     if !build.fingerprint_assets { return Result::Ok.(()); }
     let states = ArenaMap::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.asset_urls.positions(&cx) {
         match build.asset_urls.key_at(&cx, i) {
             None => (),
@@ -1526,7 +1526,7 @@ fn stream_copy(@cx: Domain!['k], source: Str['k], destination: Str['k]) -> Resul
         Ok(file) => file,
         Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot read", source)); },
     };
-    let mut input = input.input();
+    var input = input.input();
     let output = match File!::create(&cx, destination) {
         Ok(file) => file,
         Err(e) => {
@@ -1535,9 +1535,9 @@ fn stream_copy(@cx: Domain!['k], source: Str['k], destination: Str['k]) -> Resul
             return Result::Err.(report(@cx, "cannot write", destination));
         },
     };
-    let mut output = output.output();
-    let mut chunk = Buffer!::with_capacity(65536usize);
-    let mut going = true;
+    var output = output.output();
+    var chunk = Buffer!::with_capacity(65536usize);
+    var going = true;
     while going {
         let count = match input.@read_exact(@chunk, 65536usize) {
             Ok(n) => n,
@@ -1551,7 +1551,7 @@ fn stream_copy(@cx: Domain!['k], source: Str['k], destination: Str['k]) -> Resul
         };
         if count == 0usize { going = false; }
         else {
-            let mut exists 'b. (tag, bytes, restore) = chunk.open();
+            var exists 'b. (tag, bytes, restore) = chunk.open();
             output = output.write(&tag, bytes.as_str());
             chunk = restore.discharge(tag).clear();
             if count < 65536usize { going = false; }
@@ -1575,7 +1575,7 @@ fn stream_copy_hashed(@cx: Domain!['k], source: Str['k], destination: Str['k],
         Ok(file) => file,
         Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot read", source)); },
     };
-    let mut input = input.input();
+    var input = input.input();
     let output = match File!::create(&cx, destination) {
         Ok(file) => file,
         Err(e) => {
@@ -1584,7 +1584,7 @@ fn stream_copy_hashed(@cx: Domain!['k], source: Str['k], destination: Str['k],
             return Result::Err.(report(@cx, "cannot write", destination));
         },
     };
-    let mut output = output.output();
+    var output = output.output();
     let hashed = match File!::create(&cx, hashed_destination) {
         Ok(file) => file,
         Err(e) => {
@@ -1594,10 +1594,10 @@ fn stream_copy_hashed(@cx: Domain!['k], source: Str['k], destination: Str['k],
             return Result::Err.(report(@cx, "cannot write", hashed_destination));
         },
     };
-    let mut hashed = hashed.output();
-    let mut chunk = Buffer!::with_capacity(65536usize);
-    let mut hash = new_hash(@cx);
-    let mut going = true;
+    var hashed = hashed.output();
+    var chunk = Buffer!::with_capacity(65536usize);
+    var hash = new_hash(@cx);
+    var going = true;
     while going {
         let count = match input.@read_exact(@chunk, 65536usize) {
             Ok(n) => n,
@@ -1612,7 +1612,7 @@ fn stream_copy_hashed(@cx: Domain!['k], source: Str['k], destination: Str['k],
         };
         if count == 0usize { going = false; }
         else {
-            let mut exists 'b. (tag, bytes, restore) = chunk.open();
+            var exists 'b. (tag, bytes, restore) = chunk.open();
             hash = hash_bytes(@cx, hash, &tag, bytes.as_str());
             output = output.write(&tag, bytes.as_str());
             hashed = hashed.write(&tag, bytes.as_str());
@@ -1641,8 +1641,8 @@ fn copy_assets(@cx: Domain!['k], build: Build['k], relative: Str['k], depth: usi
         Ok(directory) => directory,
         Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot list", directory)); },
     };
-    let mut directory = directory;
-    let mut going = true;
+    var directory = directory;
+    var going = true;
     while going {
         match directory.@next() {
             Err(e) => { e.dispose(); directory.dispose().ignore(); return Result::Err.(report(@cx, "cannot list", relative)); },
@@ -1747,8 +1747,8 @@ fn remove_tree_at(@cx: Domain!['k], root: Str['k], path: Str['k], relative: Str[
         Ok(directory) => directory,
         Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot list output", path)); },
     };
-    let mut opened = opened;
-    let mut going = true;
+    var opened = opened;
+    var going = true;
     while going {
         match opened.@next() {
             Err(e) => { e.dispose(); opened.dispose().ignore(); return Result::Err.(report(@cx, "cannot list output", path)); },
@@ -1798,7 +1798,7 @@ fn remove_tree(@cx: Domain!['k], path: Str['k]) -> Result[(), Buffer!] {
 forall 'k.
 fn stage_paths(@cx: Domain!['k], output: Str['k]) -> Result[(Str['k], Str['k]), Buffer!] {
     ensure_dir(@cx, parent(@cx, output))?;
-    let mut attempt = 0usize;
+    var attempt = 0usize;
     while attempt < 1000usize {
         let base = Buffer!::new().write(&cx, output).write_static(".krayon-")
             .put(unsafe getpid() as i64).write_byte(b'-').put(attempt).save(@cx);
@@ -1829,8 +1829,8 @@ fn copy_source_tree(@cx: Domain!['k], root: Str['k], source: Str['k], destinatio
         Ok(directory) => directory,
         Err(e) => { e.dispose(); return Result::Err.(report(@cx, "cannot list overlay source", source)); },
     };
-    let mut opened = opened;
-    let mut going = true;
+    var opened = opened;
+    var going = true;
     while going {
         match opened.@next() {
             Err(e) => { e.dispose(); opened.dispose().ignore(); return Result::Err.(report(@cx, "cannot list overlay source", source)); },
@@ -1936,7 +1936,7 @@ forall 'k.
 fn collection_item(@cx: Domain!['k], source: SourcePage['k]) -> TomlValue['k] {
     let page = source.page;
     let fields = ArenaMap::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < page.data.positions(&cx) {
         match page.data.key_at(&cx, i) {
             None => (),
@@ -1957,7 +1957,7 @@ fn collection_item(@cx: Domain!['k], source: SourcePage['k]) -> TomlValue['k] {
 
 forall 'k.
 fn prepare_sources(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.pages.len(&cx) {
         let entry = build.pages.at(&cx, i);
         match entry.source_path {
@@ -1992,7 +1992,7 @@ forall 'k.
 fn publish_pages(@cx: Domain!['k], build: Build['k]) -> () {
     build.pages.sort_by(@cx, &|&cx, a, b| a.page.url.cmp(&cx, b.page.url));
     let all = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.pages.len(&cx) {
         let entry = build.pages.at(&cx, i);
         match entry.format {
@@ -2007,7 +2007,7 @@ fn publish_pages(@cx: Domain!['k], build: Build['k]) -> () {
 forall 'k.
 fn collection_name(@cx: Domain!['k], name: Str['k]) -> bool {
     if name.is_empty() || name.is(&cx, "pages") { return false; }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < name.len() {
         let c = byte(@cx, name, i);
         let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z');
@@ -2027,7 +2027,7 @@ fn publish_named_collections(@cx: Domain!['k], build: Build['k]) -> Result[(), B
         },
         None => return Result::Err.(report(@cx, "page collection is missing", build.config_file)),
     };
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.definitions.positions(&cx) {
         match build.definitions.key_at(&cx, i) {
             None => (),
@@ -2044,7 +2044,7 @@ fn publish_named_collections(@cx: Domain!['k], build: Build['k]) -> Result[(), B
                     },
                     None => return Result::Err.(report(@cx, "collection definition is missing", build.config_file)),
                 };
-                let mut j = 0usize;
+                var j = 0usize;
                 while j < rules.positions(&cx) {
                     match rules.key_at(&cx, j) {
                         Some(key) => if !key.is(&cx, "where") && !key.is(&cx, "sort_by")
@@ -2067,7 +2067,7 @@ fn publish_named_collections(@cx: Domain!['k], build: Build['k]) -> Result[(), B
 
 forall 'k.
 fn publish_collection_navigation(@cx: Domain!['k], build: Build['k]) -> () {
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.definitions.positions(&cx) {
         match build.definitions.key_at(&cx, i) {
             None => (),
@@ -2076,7 +2076,7 @@ fn publish_collection_navigation(@cx: Domain!['k], build: Build['k]) -> () {
                 Some(value) => match value.as_array() {
                     None => (),
                     Some(items) => {
-                        let mut j = 0usize;
+                        var j = 0usize;
                         while j < items.len(&cx) {
                             let item = items.at(&cx, j);
                             match item.as_table() {
@@ -2122,7 +2122,7 @@ fn discover_site(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
     if exists_path(@cx, assets)? { scan_assets(@cx, build, lit(@cx, ""), 0usize)?; }
     fingerprint_stylesheets(@cx, build)?;
     let asset_values = ArenaMap::new(@cx);
-    let mut j = 0usize;
+    var j = 0usize;
     while j < build.asset_urls.positions(&cx) {
         match build.asset_urls.key_at(&cx, j) {
             None => (),
@@ -2141,7 +2141,7 @@ fn discover_site(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
     publish_pages(@cx, build);
     publish_named_collections(@cx, build)?;
     publish_collection_navigation(@cx, build);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.pending_pagination.len(&cx) {
         let pending = build.pending_pagination.at(&cx, i);
         paginate_pages(@cx, build, pending.file, pending.page, pending.source, pending.default_url)?;
@@ -2154,7 +2154,7 @@ fn discover_site(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
 forall 'k.
 fn render_site(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
     discover_site(@cx, build)?;
-    let mut i = 0usize;
+    var i = 0usize;
     while i < build.pages.len(&cx) {
         render_page(@cx, build, build.pages.at(&cx, i))?;
         i = i + 1usize;
@@ -2186,7 +2186,7 @@ fn render_site(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
                         "XML", error.offset, error.message)),
                 };
                 let targets = ArenaVec::new(@cx);
-                let mut j = 0usize;
+                var j = 0usize;
                 while j < locations.len(&cx) {
                     let location = locations.at(&cx, j);
                     targets.push(@cx, LinkTarget.{ value: location.value, offset: location.offset,
@@ -2318,8 +2318,8 @@ fn route_listing_source(@cx: Domain!['k], root: Str['k], config: Config['k], sou
     let build = new_build(@cx, root, config, source, output, include_drafts, site_data);
     discover_site(@cx, build)?;
     build.redirects.sort_by(@cx, &|&cx, a, b| a.url.cmp(&cx, b.url));
-    let mut listing = if json { Buffer!::new().write_static("{\"pages\":[") } else { Buffer!::new() };
-    let mut i = 0usize;
+    var listing = if json { Buffer!::new().write_static("{\"pages\":[") } else { Buffer!::new() };
+    var i = 0usize;
     while i < build.pages.len(&cx) {
         let entry = build.pages.at(&cx, i);
         let relative = entry.file.slice(build.source.len() + 1usize, entry.file.len());
@@ -2366,7 +2366,7 @@ fn route_listing_source(@cx: Domain!['k], root: Str['k], config: Config['k], sou
     }
     assets.sort_by(@cx, &|&cx, a, b| a.cmp(&cx, b));
     i = 0usize;
-    let mut asset_count = 0usize;
+    var asset_count = 0usize;
     while i < assets.len(&cx) {
         let original = assets.at(&cx, i);
         match build.asset_urls.get(&cx, original) {
@@ -2520,7 +2520,7 @@ fn build_source(@cx: Domain!['k], root: Str['k], config: Config['k], source: Str
         Ok(nothing) => (),
         Err(e) => {
             e.dispose();
-            let mut message = report(@cx, "cannot install generated output", output);
+            var message = report(@cx, "cannot install generated output", output);
             if previous {
                 match rename(&cx, backup, output) {
                     Ok(nothing) => (),

@@ -28,7 +28,7 @@ fn workspace(@cx: Domain!['k]) -> Result[Str['k], Buffer!] {
         None => fallback,
     };
     let parent = real_path(@cx, directory)?;
-    let mut template = Buffer!::new().write(&cx, parent).write_static("/krayon-preview-XXXXXX").write_byte(0);
+    var template = Buffer!::new().write(&cx, parent).write_static("/krayon-preview-XXXXXX").write_byte(0);
     let len = template.&len() - 1;
     let path = unsafe mkdtemp(unsafe template.&as_ptr());
     if is_null(path) {
@@ -41,8 +41,8 @@ fn workspace(@cx: Domain!['k]) -> Result[Str['k], Buffer!] {
 /// Serves the current directory. Runs inside the runner, so it cannot borrow the
 /// arena; the caller prepares the owned buffers it needs.
 fn run_server(@runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
-    let mut directory = directory;
-    let mut suffix = suffix;
+    var directory = directory;
+    var suffix = suffix;
     let (listener, port) = match run(@runner, listen(port)).result() {
         Ok(opened) => opened,
         Err(code) => {

@@ -17,8 +17,8 @@ struct Entry {
 
 forall 'k.
 fn field(@cx: Domain!['k], record: TomlValue['k], path: Str['k]) -> Option[TomlValue['k]] {
-    let mut value = record;
-    let mut remaining = path;
+    var value = record;
+    var remaining = path;
     while true {
         let table = match value.as_table() {
             Some(found) => found,
@@ -55,7 +55,7 @@ fn filter_records(@cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: St
     -> Result[ArenaVec[TomlValue['k], 'k], Str['static]] {
     if key.is_empty() { return Result::Err.("filter field must not be empty"); }
     let selected = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < values.len(&cx) {
         let value = values.at(&cx, i);
         match value.as_table() {
@@ -79,7 +79,7 @@ fn filter_contains(@cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: S
     -> Result[ArenaVec[TomlValue['k], 'k], Str['static]] {
     if key.is_empty() { return Result::Err.("filter field must not be empty"); }
     let selected = ArenaVec::new(@cx);
-    let mut i = 0usize;
+    var i = 0usize;
     while i < values.len(&cx) {
         let value = values.at(&cx, i);
         match value.as_table() {
@@ -89,8 +89,8 @@ fn filter_contains(@cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: S
         match field(@cx, value, key) {
             Some(found) => match found.as_array() {
                 Some(items) => {
-                    let mut j = 0usize;
-                    let mut matched = false;
+                    var j = 0usize;
+                    var matched = false;
                     while j < items.len(&cx) && !matched {
                         match scalar(@cx, items.at(&cx, j)) {
                             Some(text) => if text.eq(&cx, target) { matched = true; },
@@ -157,8 +157,8 @@ fn sort_records(@cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: Str[
     -> Result[ArenaVec[TomlValue['k], 'k], Str['static]] {
     if key.is_empty() { return Result::Err.("sort field must not be empty"); }
     let entries = ArenaVec::new(@cx);
-    let mut expected = 0usize;
-    let mut i = 0usize;
+    var expected = 0usize;
+    var i = 0usize;
     while i < values.len(&cx) {
         let value = values.at(&cx, i);
         let sort_key = match field(@cx, value, key) {

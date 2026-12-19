@@ -16,7 +16,7 @@ fn byte(@cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx
 
 forall 'k.
 fn whitespace(@cx: Domain!['k], text: Str['k], start: usize) -> usize {
-    let mut i = start;
+    var i = start;
     while i < text.len() && (byte(@cx, text, i) == b' ' || byte(@cx, text, i) == b'\t'
         || byte(@cx, text, i) == b'\r' || byte(@cx, text, i) == b'\n') {
         i = i + 1usize;
@@ -37,8 +37,8 @@ fn hex_value(c: u8) -> u32 {
 forall 'k.
 fn unicode_escape(@cx: Domain!['k], text: Str['k], start: usize) -> Result[(u32, usize), Error] {
     if start + 4usize > text.len() { return Result::Err.(fail(start, "incomplete Unicode escape")); }
-    let mut code = 0u32;
-    let mut i = start;
+    var code = 0u32;
+    var i = start;
     while i < start + 4usize {
         let c = byte(@cx, text, i);
         if !hex(c) { return Result::Err.(fail(i, "invalid Unicode escape")); }
@@ -50,7 +50,7 @@ fn unicode_escape(@cx: Domain!['k], text: Str['k], start: usize) -> Result[(u32,
 
 forall 'k.
 fn string(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
-    let mut i = start + 1usize;
+    var i = start + 1usize;
     while i < text.len() {
         let c = byte(@cx, text, i);
         if c == b'"' { return Result::Ok.(i + 1usize); }
@@ -97,7 +97,7 @@ fn digit(c: u8) -> bool { c >= b'0' && c <= b'9' }
 
 forall 'k.
 fn number(@cx: Domain!['k], text: Str['k], start: usize) -> Result[usize, Error] {
-    let mut i = start;
+    var i = start;
     if byte(@cx, text, i) == b'-' { i = i + 1usize; }
     if i >= text.len() { return Result::Err.(fail(i, "expected digit")); }
     if byte(@cx, text, i) == b'0' { i = i + 1usize; }
@@ -126,7 +126,7 @@ fn keyword(@cx: Domain!['k], text: Str['k], start: usize, expected: Str['static]
     let expected = Str::from_static(&cx, expected);
     let len = expected.len();
     if start + len > text.len() { return Result::Err.(fail(start, "invalid JSON value")); }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < len {
         if byte(@cx, text, start + i) != byte(@cx, expected, i) {
             return Result::Err.(fail(start + i, "invalid JSON value"));
@@ -138,7 +138,7 @@ fn keyword(@cx: Domain!['k], text: Str['k], start: usize, expected: Str['static]
 
 forall 'k.
 fn value(@cx: Domain!['k], text: Str['k], start: usize, depth: usize) -> Result[usize, Error] {
-    let mut i = whitespace(@cx, text, start);
+    var i = whitespace(@cx, text, start);
     if i >= text.len() { return Result::Err.(fail(i, "expected JSON value")); }
     let c = byte(@cx, text, i);
     if c == b'"' { return string(@cx, text, i); }

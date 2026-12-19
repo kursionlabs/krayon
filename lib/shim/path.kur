@@ -24,7 +24,7 @@ fn join(@cx: Domain!['k], left: Str['k], right: Str['k]) -> Str['k] {
 forall 'k.
 fn parent(@cx: Domain!['k], path: Str['k]) -> Str['k] {
     if path.len() == 1usize && path.byte_or_zero(&cx, 0usize) == b'/' { return path; }
-    let mut i = path.len();
+    var i = path.len();
     while i > 0usize {
         i = i - 1usize;
         if path.byte_or_zero(&cx, i) == b'/' {
@@ -38,7 +38,7 @@ fn parent(@cx: Domain!['k], path: Str['k]) -> Str['k] {
 /// `/` and paths ending in `/` have an empty basename; `/file` has `file`.
 forall 'k.
 fn basename(@cx: Domain!['k], path: Str['k]) -> Str['k] {
-    let mut i = path.len();
+    var i = path.len();
     while i > 0usize {
         i = i - 1usize;
         if path.byte_or_zero(&cx, i) == b'/' { return path.slice(i + 1usize, path.len()); }

@@ -65,7 +65,7 @@ fn ensure_component(@cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirErro
 /// component in order; another process may still change one between calls.
 forall 'k.
 fn create_dir_all(@cx: Domain!['k], path: Str['k]) -> Result[(), CreateDirError!['k]] {
-    let mut i = 1usize;
+    var i = 1usize;
     while i < path.len() {
         if path.byte_or_zero(&cx, i) == b'/' { ensure_component(@cx, path.slice(0usize, i))?; }
         i = i + 1usize;

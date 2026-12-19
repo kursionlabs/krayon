@@ -61,9 +61,9 @@ fn starts(@cx: Domain!['k], text: Str['k], prefix: Str['static]) -> bool {
 
 forall 'k.
 fn position(@cx: Domain!['k], source: Str['k], offset: usize, first_line: usize, first_column: usize) -> (usize, usize) {
-    let mut line = first_line;
-    let mut column = first_column;
-    let mut i = 0usize;
+    var line = first_line;
+    var column = first_column;
+    var i = 0usize;
     while i < offset {
         let current = byte(@cx, source, i);
         if current == b'\n' { line = line + 1usize; column = 1usize; }
@@ -137,8 +137,8 @@ forall 'k.
 fn lookup(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
     bindings: ArenaVec[Binding['k], 'k], expression: Str['k]) -> Option[TomlValue['k]] {
-    let mut path = expression;
-    let mut table = site;
+    var path = expression;
+    var table = site;
     if starts(@cx, path, "site.") { path = path.slice(5usize, path.len()); }
     else if starts(@cx, path, "page.") {
         path = path.slice(5usize, path.len());
@@ -150,7 +150,7 @@ fn lookup(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     } else {
         let dot = path.find_byte(&cx, b'.', 0usize);
         let root = match dot { Option::Some(i) => path.slice(0usize, i), Option::None => path };
-        let mut i = bindings.len(&cx);
+        var i = bindings.len(&cx);
         while i > 0usize {
             i = i - 1usize;
             let binding = bindings.at(&cx, i);
@@ -171,8 +171,8 @@ fn lookup(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 
 forall 'k.
 fn lookup_table(@cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], 'k], path: Str['k]) -> Option[TomlValue['k]] {
-    let mut table = start;
-    let mut path = path;
+    var table = start;
+    var path = path;
     while true {
         match path.find_byte(&cx, b'.', 0usize) {
             Some(dot) => {
@@ -227,10 +227,10 @@ fn resolve(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                 None => return Option::None,
             },
         };
-        let mut end = target.len();
+        var end = target.len();
         match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
         match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
-        let mut path = target.slice(0usize, end);
+        var path = target.slice(0usize, end);
         if path.starts_with(&cx, lit(@cx, "/")) { path = path.slice(1usize, path.len()); }
         else if path.starts_with(&cx, lit(@cx, "./")) { path = path.slice(2usize, path.len()); }
         let url = match page.source_urls.get(&cx, path) {
@@ -256,7 +256,7 @@ fn resolve(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                 None => return Option::None,
             },
         };
-        let mut end = target.len();
+        var end = target.len();
         match target.find_byte(&cx, b'?', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
         match target.find_byte(&cx, b'#', 0usize) { Option::Some(at) => if at < end { end = at; }, Option::None => (), }
         let paths = match site.get(&cx, lit(@cx, "asset_urls")) {
@@ -376,8 +376,8 @@ fn truth(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 
 forall 'k.
 fn escape_markup(@cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
-    let mut out = out;
-    let mut i = 0usize;
+    var out = out;
+    var i = 0usize;
     while i < text.len() {
         let c = byte(@cx, text, i);
         out = if c == b'&' { out.write_static("&amp;") }
@@ -395,8 +395,8 @@ fn hex_digit(n: u8) -> u8 { if n < 10u8 { b'0' + n } else { b'a' + n - 10u8 } }
 
 forall 'k.
 fn escape_json(@cx: Domain!['k], out: Buffer!, text: Str['k]) -> Buffer! {
-    let mut out = out;
-    let mut i = 0usize;
+    var out = out;
+    var i = 0usize;
     while i < text.len() {
         let c = byte(@cx, text, i);
         out = if c == b'"' { out.write_static("\\\"") }
@@ -431,8 +431,8 @@ fn json_value(@cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
         TomlValue::Boolean(flag) => Result::Ok.(out.write_static(if flag { "true" } else { "false" })),
         TomlValue::Datetime(date) => Result::Ok.(escape_json(@cx, out.write_byte(b'"'), date.text).write_byte(b'"')),
         TomlValue::Array(items) => {
-            let mut out = out.write_byte(b'[');
-            let mut i = 0usize;
+            var out = out.write_byte(b'[');
+            var i = 0usize;
             while i < items.len(&cx) {
                 if i > 0usize { out = out.write_byte(b','); }
                 out = match json_value(@cx, out, items.at(&cx, i), depth + 1usize) {
@@ -445,7 +445,7 @@ fn json_value(@cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
         },
         TomlValue::Table(table) => {
             let keys = ArenaVec::new(@cx);
-            let mut i = 0usize;
+            var i = 0usize;
             while i < table.positions(&cx) {
                 match table.key_at(&cx, i) {
                     Some(key) => keys.push(@cx, key),
@@ -454,7 +454,7 @@ fn json_value(@cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
                 i = i + 1usize;
             }
             keys.sort_by(@cx, &|&cx, a, b| a.cmp(&cx, b));
-            let mut out = out.write_byte(b'{');
+            var out = out.write_byte(b'{');
             i = 0usize;
             while i < keys.len(&cx) {
                 let key = keys.at(&cx, i);
@@ -477,7 +477,7 @@ fn json_value(@cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
 
 forall 'k.
 fn valid_xml(@cx: Domain!['k], text: Str['k]) -> bool {
-    let mut i = 0usize;
+    var i = 0usize;
     while i < text.len() {
         let c = byte(@cx, text, i);
         if !valid_xml_byte(c) { return false; }
@@ -517,7 +517,7 @@ fn valid_name(@cx: Domain!['k], name: Str['k]) -> bool {
     if name.is_empty() || name.is(&cx, "site") || name.is(&cx, "page") || name.is(&cx, "collections") || name.is(&cx, "content") {
         return false;
     }
-    let mut i = 0usize;
+    var i = 0usize;
     while i < name.len() {
         let c = byte(@cx, name, i);
         let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') || c == b'_';
@@ -531,8 +531,8 @@ fn valid_name(@cx: Domain!['k], name: Str['k]) -> bool {
 forall 'k.
 fn include_name(@cx: Domain!['k], name: Str['k]) -> bool {
     if name.is_empty() || byte(@cx, name, 0usize) == b'/' { return false; }
-    let mut start = 0usize;
-    let mut i = 0usize;
+    var start = 0usize;
+    var i = 0usize;
     while i <= name.len() {
         if i == name.len() || byte(@cx, name, i) == b'/' {
             let part = name.slice(start, i);
@@ -593,14 +593,14 @@ fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
         None => expression.len(),
     };
     let source = expression.slice(0usize, first_pipe).trim(&cx);
-    let mut values = match lookup(@cx, site, collections, page, bindings, source) {
+    var values = match lookup(@cx, site, collections, page, bindings, source) {
         Some(value) => match value.as_array() {
             Some(array) => array,
             None => return Result::Err.(source),
         },
         None => return Result::Err.(source),
     };
-    let mut pos = first_pipe;
+    var pos = first_pipe;
     while pos < expression.len() {
         let start = pos + 1usize;
         let end = match expression.find_byte(&cx, b'|', start) {
@@ -620,14 +620,14 @@ fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                 None => return Result::Err.(filter),
             };
             let result = ArenaVec::new(@cx);
-            let mut i = 0usize;
+            var i = 0usize;
             while i < values.len(&cx) {
                 let value = values.at(&cx, i);
                 let table = match value.as_table() {
                     Some(table) => table,
                     None => return Result::Err.(filter),
                 };
-                let mut matches = false;
+                var matches = false;
                 match table.get(&cx, lit(@cx, "parent")) {
                     Some(field) => match field.as_string() {
                         Some(url) => { matches = url.eq(&cx, parent); },
@@ -638,7 +638,7 @@ fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                 match table.get(&cx, lit(@cx, "parents")) {
                     Some(field) => match field.as_array() {
                         Some(parents) => {
-                            let mut j = 0usize;
+                            var j = 0usize;
                             while j < parents.len(&cx) {
                                 match parents.at(&cx, j).as_string() {
                                     Some(url) => if url.eq(&cx, parent) { matches = true; },
@@ -704,7 +704,7 @@ fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                 };
             } else {
                 let groups: ArenaVec[Group['k], 'k] = ArenaVec::new(@cx);
-                let mut i = 0usize;
+                var i = 0usize;
                 while i < values.len(&cx) {
                     let value = values.at(&cx, i);
                     let table = match value.as_table() {
@@ -718,8 +718,8 @@ fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                         },
                         None => return Result::Err.(filter),
                     };
-                    let mut found = false;
-                    let mut j = 0usize;
+                    var found = false;
+                    var j = 0usize;
                     while j < groups.len(&cx) && !found {
                         let group = groups.at(&cx, j);
                         if group.key.eq(&cx, key) { group.items.push(@cx, value); found = true; }
@@ -733,7 +733,7 @@ fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                     i = i + 1usize;
                 }
                 let result = ArenaVec::new(@cx);
-                let mut j = 0usize;
+                var j = 0usize;
                 while j < groups.len(&cx) {
                     let group = groups.at(&cx, j);
                     let record = ArenaMap::new(@cx);
@@ -754,8 +754,8 @@ fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 // `start`. Nested for blocks increase the depth; if blocks do not affect it.
 forall 'k.
 fn find_endfor(@cx: Domain!['k], source: Str['k], start: usize) -> Option[(usize, usize)] {
-    let mut depth = 1usize;
-    let mut pos = start;
+    var depth = 1usize;
+    var pos = start;
     while pos < source.len() {
         let opening = match source.find(&cx, lit(@cx, "{%"), pos) {
             Some(at) => at,
@@ -786,11 +786,11 @@ fn render_scope(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
     format: TemplateFormat, first_line: usize, first_column: usize, depth: usize) -> Result[Buffer!, Str['k]] {
     if depth >= 64usize { return Result::Err.(template_error(@cx, file, source, 0usize,
         first_line, first_column, lit(@cx, "template scopes nested too deeply"))); }
-    let mut out = Buffer!::new();
+    var out = Buffer!::new();
     let xml = xml_format(format);
     let stack = ArenaVec::new(@cx);
-    let mut active = true;
-    let mut pos = 0usize;
+    var active = true;
+    var pos = 0usize;
     while pos < source.len() {
         if byte(@cx, source, pos) == b'{' && byte(@cx, source, pos + 1usize) == b'{' {
             match source.find(&cx, lit(@cx, "}}"), pos + 2usize) {
@@ -865,7 +865,7 @@ fn render_scope(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                     first_line, first_column, lit(@cx, "unclosed directive"))); },
                 Some(end) => {
                     let directive = source.slice(pos + 2usize, end).trim(&cx);
-                    let mut after = end + 2usize;
+                    var after = end + 2usize;
                     if starts(@cx, directive, "if ") {
                         let matched = active && truth(@cx, site, collections, page, bindings, directive.slice(3usize, directive.len()), content);
                         stack.push(@cx, Frame.{ parent: active, matched, else_seen: false, opening: pos });
@@ -910,7 +910,7 @@ fn render_scope(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                                     first_line, first_column, message)); },
                             };
                             let (line, column) = position(@cx, source, after, first_line, first_column);
-                            let mut i = 0usize;
+                            var i = 0usize;
                             while i < values.len(&cx) {
                                 let loop_data = ArenaMap::new(@cx);
                                 let first = loop_data.insert(@cx, lit(@cx, "first"), TomlValue::Boolean.(i == 0usize));
@@ -946,7 +946,7 @@ fn render_scope(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
                                 first_line, first_column, include_error(@cx, name, "unsafe path")));
                         }
                         if active {
-                            let mut i = 0usize;
+                            var i = 0usize;
                             while i < includes.len(&cx) {
                                 if includes.at(&cx, i).eq(&cx, name) {
                                     out.dispose(); return Result::Err.(template_error(@cx, file, source, pos,
