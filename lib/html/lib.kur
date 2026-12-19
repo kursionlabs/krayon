@@ -426,7 +426,7 @@ fn json_value(@cx: Domain!['k], out: Buffer!, value: TomlValue['k], depth: usize
             if !number.is_finite() {
                 out.dispose(); return Result::Err.(lit(@cx, "JSON cannot represent NaN or infinity"));
             }
-            Result::Ok.(f"{number}".write(out))
+            Result::Ok.(out.writef(f"{number}"))
         },
         TomlValue::Boolean(flag) => Result::Ok.(out.write_static(if flag { "true" } else { "false" })),
         TomlValue::Datetime(date) => Result::Ok.(escape_json(@cx, out.write_byte(b'"'), date.text).write_byte(b'"')),

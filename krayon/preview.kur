@@ -33,7 +33,7 @@ fn workspace(@cx: Domain!['k]) -> Result[Str['k], Buffer!] {
     let path = unsafe mkdtemp(unsafe template.&as_ptr());
     if is_null(path) {
         template.dispose();
-        return Result::Err.(f"krayon: cannot create preview workspace\n");
+        return Result::Err.(Buffer!::new().writef(f"krayon: cannot create preview workspace\n"));
     }
     Result::Ok.(template.truncate(len).save(@cx))
 }
@@ -48,7 +48,7 @@ fn run_server(@runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) 
         Err(code) => {
             directory.dispose();
             suffix.dispose();
-            return Result::Err.(f"krayon: cannot bind preview on port {port} (libuv error {code})\n");
+            return Result::Err.(Buffer!::new().writef(f"krayon: cannot bind preview on port {port} (libuv error {code})\n"));
         },
     };
     let status = unsafe uv_chdir(unsafe directory.&as_ptr());
@@ -56,7 +56,7 @@ fn run_server(@runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) 
     if status < 0 {
         suffix.dispose();
         run(@runner, close_listener(listener));
-        return Result::Err.(f"krayon: cannot enter preview output (libuv error {status})\n");
+        return Result::Err.(Buffer!::new().writef(f"krayon: cannot enter preview output (libuv error {status})\n"));
     }
     let suffix_len = suffix.&len();
     let announcement = unsafe Buffer!::new().write_static("Preview at http://127.0.0.1:")
@@ -68,7 +68,7 @@ fn run_server(@runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) 
     };
     if !wrote {
         run(@runner, close_listener(listener));
-        return Result::Err.(f"krayon: cannot write preview URL\n");
+        return Result::Err.(Buffer!::new().writef(f"krayon: cannot write preview URL\n"));
     }
     serve_until_terminated(@runner, listener,
         |@lane, @request| static_files::serve_from_cwd(@lane, @request));
