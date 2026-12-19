@@ -16,7 +16,7 @@ struct Entry {
 }
 
 forall 'k.
-fn field(&mut cx: Domain!['k], record: TomlValue['k], path: Str['k]) -> Option[TomlValue['k]] {
+fn field(@cx: Domain!['k], record: TomlValue['k], path: Str['k]) -> Option[TomlValue['k]] {
     let mut value = record;
     let mut remaining = path;
     while true {
@@ -40,10 +40,10 @@ fn field(&mut cx: Domain!['k], record: TomlValue['k], path: Str['k]) -> Option[T
 }
 
 forall 'k.
-fn scalar(&mut cx: Domain!['k], value: TomlValue['k]) -> Option[Str['k]] {
+fn scalar(@cx: Domain!['k], value: TomlValue['k]) -> Option[Str['k]] {
     match value {
         TomlValue::String(text) => Option::Some.(text),
-        TomlValue::Integer(number) => Option::Some.(Buffer!::new().put(number).save(&mut cx)),
+        TomlValue::Integer(number) => Option::Some.(Buffer!::new().put(number).save(@cx)),
         TomlValue::Boolean(flag) => Option::Some.(Str::from_static(&cx, if flag { "true" } else { "false" })),
         TomlValue::Datetime(date) => Option::Some.(date.text),
         _ => Option::None,
@@ -51,10 +51,10 @@ fn scalar(&mut cx: Domain!['k], value: TomlValue['k]) -> Option[Str['k]] {
 }
 
 forall 'k.
-fn filter_records(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: Str['k], target: Str['k])
+fn filter_records(@cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: Str['k], target: Str['k])
     -> Result[ArenaVec[TomlValue['k], 'k], Str['static]] {
     if key.is_empty() { return Result::Err.("filter field must not be empty"); }
-    let selected = ArenaVec::new(&mut cx);
+    let selected = ArenaVec::new(@cx);
     let mut i = 0usize;
     while i < values.len(&cx) {
         let value = values.at(&cx, i);
@@ -62,9 +62,9 @@ fn filter_records(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key
             Some(table) => (),
             None => return Result::Err.("filter item must be a table"),
         }
-        match field(&mut cx, value, key) {
-            Some(found) => match scalar(&mut cx, found) {
-                Some(text) => if text.eq(&cx, target) { selected.push(&mut cx, value); },
+        match field(@cx, value, key) {
+            Some(found) => match scalar(@cx, found) {
+                Some(text) => if text.eq(&cx, target) { selected.push(@cx, value); },
                 None => (),
             },
             None => (),
@@ -75,10 +75,10 @@ fn filter_records(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key
 }
 
 forall 'k.
-fn filter_contains(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: Str['k], target: Str['k])
+fn filter_contains(@cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: Str['k], target: Str['k])
     -> Result[ArenaVec[TomlValue['k], 'k], Str['static]] {
     if key.is_empty() { return Result::Err.("filter field must not be empty"); }
-    let selected = ArenaVec::new(&mut cx);
+    let selected = ArenaVec::new(@cx);
     let mut i = 0usize;
     while i < values.len(&cx) {
         let value = values.at(&cx, i);
@@ -86,19 +86,19 @@ fn filter_contains(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], ke
             Some(table) => (),
             None => return Result::Err.("filter item must be a table"),
         }
-        match field(&mut cx, value, key) {
+        match field(@cx, value, key) {
             Some(found) => match found.as_array() {
                 Some(items) => {
                     let mut j = 0usize;
                     let mut matched = false;
                     while j < items.len(&cx) && !matched {
-                        match scalar(&mut cx, items.at(&cx, j)) {
+                        match scalar(@cx, items.at(&cx, j)) {
                             Some(text) => if text.eq(&cx, target) { matched = true; },
                             None => (),
                         }
                         j = j + 1usize;
                     }
-                    if matched { selected.push(&mut cx, value); }
+                    if matched { selected.push(@cx, value); }
                 },
                 None => (),
             },
@@ -153,15 +153,15 @@ fn compare(&cx: Domain!['k], a: TomlValue['k], b: TomlValue['k]) -> Order {
 }
 
 forall 'k.
-fn sort_records(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: Str['k], descending: bool)
+fn sort_records(@cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: Str['k], descending: bool)
     -> Result[ArenaVec[TomlValue['k], 'k], Str['static]] {
     if key.is_empty() { return Result::Err.("sort field must not be empty"); }
-    let entries = ArenaVec::new(&mut cx);
+    let entries = ArenaVec::new(@cx);
     let mut expected = 0usize;
     let mut i = 0usize;
     while i < values.len(&cx) {
         let value = values.at(&cx, i);
-        let sort_key = match field(&mut cx, value, key) {
+        let sort_key = match field(@cx, value, key) {
             Some(found) => found,
             None => return Result::Err.("sort field is missing"),
         };
@@ -175,18 +175,18 @@ fn sort_records(&mut cx: Domain!['k], values: ArenaVec[TomlValue['k], 'k], key: 
             _ => (),
         }
         expected = type_id;
-        entries.push(&mut cx, Entry.{ value, key: sort_key, index: i });
+        entries.push(@cx, Entry.{ value, key: sort_key, index: i });
         i = i + 1usize;
     }
-    entries.sort_by(&mut cx, &|&cx, a, b| {
+    entries.sort_by(@cx, &|&cx, a, b| {
         let order = compare(&cx, a.key, b.key);
         let order = if descending { order.reverse() } else { order };
         if order.is_eq() { numeric_order(a.index < b.index, a.index == b.index) } else { order }
     });
-    let sorted = ArenaVec::new(&mut cx);
+    let sorted = ArenaVec::new(@cx);
     i = 0usize;
     while i < entries.len(&cx) {
-        sorted.push(&mut cx, entries.at(&cx, i).value);
+        sorted.push(@cx, entries.at(&cx, i).value);
         i = i + 1usize;
     }
     Result::Ok.(sorted)

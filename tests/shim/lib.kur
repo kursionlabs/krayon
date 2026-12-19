@@ -24,36 +24,36 @@ fn created(result: Result[(), CreateDirError!['k]]) -> bool {
 }
 
 forall 'k.
-fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
+fn check(@cx: Domain!['k], root: Str['k]) -> i32 {
     let slash = Str::from_static(&cx, "/");
     let absolute_file = Str::from_static(&cx, "/file");
     let relative_file = Str::from_static(&cx, "file");
-    if !parent(&mut cx, slash).is(&cx, "/") || !basename(&mut cx, slash).is_empty()
-        || !parent(&mut cx, absolute_file).is(&cx, "/") || !basename(&mut cx, absolute_file).is(&cx, "file")
-        || !parent(&mut cx, relative_file).is_empty() || !basename(&mut cx, relative_file).is(&cx, "file")
-        || !parent(&mut cx, Str::from_static(&cx, "dir/")).is(&cx, "dir")
-        || !basename(&mut cx, Str::from_static(&cx, "dir/")).is_empty() {
+    if !parent(@cx, slash).is(&cx, "/") || !basename(@cx, slash).is_empty()
+        || !parent(@cx, absolute_file).is(&cx, "/") || !basename(@cx, absolute_file).is(&cx, "file")
+        || !parent(@cx, relative_file).is_empty() || !basename(@cx, relative_file).is(&cx, "file")
+        || !parent(@cx, Str::from_static(&cx, "dir/")).is(&cx, "dir")
+        || !basename(@cx, Str::from_static(&cx, "dir/")).is_empty() {
         return 2i32;
     }
-    if !join(&mut cx, Str::from_static(&cx, "a/"), Str::from_static(&cx, "b")).is(&cx, "a/b") {
+    if !join(@cx, Str::from_static(&cx, "a/"), Str::from_static(&cx, "b")).is(&cx, "a/b") {
         return 3i32;
     }
-    if !join(&mut cx, Str::from_static(&cx, "a"), Str::from_static(&cx, "/b")).is(&cx, "/b")
-        || !join(&mut cx, Str::from_static(&cx, "/"), Str::from_static(&cx, "/b")).is(&cx, "/b")
-        || !join(&mut cx, Str::from_static(&cx, "a"), Str::from_static(&cx, "")).is(&cx, "a")
-        || !join(&mut cx, Str::from_static(&cx, ""), Str::from_static(&cx, "b")).is(&cx, "b") {
+    if !join(@cx, Str::from_static(&cx, "a"), Str::from_static(&cx, "/b")).is(&cx, "/b")
+        || !join(@cx, Str::from_static(&cx, "/"), Str::from_static(&cx, "/b")).is(&cx, "/b")
+        || !join(@cx, Str::from_static(&cx, "a"), Str::from_static(&cx, "")).is(&cx, "a")
+        || !join(@cx, Str::from_static(&cx, ""), Str::from_static(&cx, "b")).is(&cx, "b") {
         return 12i32;
     }
-    let nested = join(&mut cx, root, Str::from_static(&cx, "nested/one/two"));
-    if !created(create_dir_all(&mut cx, nested)) || !created(create_dir_all(&mut cx, nested)) { return 4i32; }
-    let through_link = join(&mut cx, root, Str::from_static(&cx, "link/child"));
-    if !created(create_dir_all(&mut cx, through_link)) { return 5i32; }
-    let through_file = join(&mut cx, root, Str::from_static(&cx, "file/child"));
-    match create_dir_all(&mut cx, through_file) {
+    let nested = join(@cx, root, Str::from_static(&cx, "nested/one/two"));
+    if !created(create_dir_all(@cx, nested)) || !created(create_dir_all(@cx, nested)) { return 4i32; }
+    let through_link = join(@cx, root, Str::from_static(&cx, "link/child"));
+    if !created(create_dir_all(@cx, through_link)) { return 5i32; }
+    let through_file = join(@cx, root, Str::from_static(&cx, "file/child"));
+    match create_dir_all(@cx, through_file) {
         Result::Ok(nothing) => return 6i32,
         Result::Err(failure) => {
             let { path, kind } = failure;
-            let same_path = path.eq(&cx, join(&mut cx, root, Str::from_static(&cx, "file")));
+            let same_path = path.eq(&cx, join(@cx, root, Str::from_static(&cx, "file")));
             match kind {
                 CreateDirErrorKind!::NotDirectory => { if !same_path { return 7i32; } },
                 CreateDirErrorKind!::Stat(e) => { e.dispose(); return 8i32; },
@@ -61,8 +61,8 @@ fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
             }
         },
     }
-    let file_link = join(&mut cx, root, Str::from_static(&cx, "file-link"));
-    match create_dir_all(&mut cx, file_link) {
+    let file_link = join(@cx, root, Str::from_static(&cx, "file-link"));
+    match create_dir_all(@cx, file_link) {
         Result::Ok(nothing) => return 9i32,
         Result::Err(failure) => match failure.kind {
             CreateDirErrorKind!::NotDirectory => (),
@@ -70,7 +70,7 @@ fn check(&mut cx: Domain!['k], root: Str['k]) -> i32 {
             CreateDirErrorKind!::Create(e) => { e.dispose(); return 10i32; },
         },
     }
-    if !created(create_dir_all(&mut cx, Str::from_static(&cx, ""))) { return 11i32; }
+    if !created(create_dir_all(@cx, Str::from_static(&cx, ""))) { return 11i32; }
     0i32
 }
 
@@ -78,7 +78,7 @@ fn main(args: Args) -> i32 {
     let exists 'k. cx = Domain!::new(hash_seed());
     let mut cx = cx;
     let code = match args.bytes(1usize) {
-        Option::Some(bytes) => check(&mut cx, Str::from_static(&cx, bytes)),
+        Option::Some(bytes) => check(@cx, Str::from_static(&cx, bytes)),
         Option::None => 1i32,
     };
     cx.dispose();

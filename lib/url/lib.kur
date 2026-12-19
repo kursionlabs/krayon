@@ -6,10 +6,10 @@ use std::str::Str;
 // Site URLs are stored without the deployment prefix. Keep fragment,
 // relative, protocol-relative, and external links as written.
 forall 'k.
-fn prefix(&mut cx: Domain!['k], base: Str['k], target: Str['k]) -> Str['k] {
+fn prefix(@cx: Domain!['k], base: Str['k], target: Str['k]) -> Str['k] {
     if base.is_empty() || target.is_empty() || target.byte_or_zero(&cx, 0usize) != b'/'
         || target.byte_or_zero(&cx, 1usize) == b'/' { return target; }
-    Buffer!::new().write(&cx, base).write(&cx, target).save(&mut cx)
+    Buffer!::new().write(&cx, base).write(&cx, target).save(@cx)
 }
 
 fn letter_or_digit(c: u8) -> bool {
@@ -17,7 +17,7 @@ fn letter_or_digit(c: u8) -> bool {
 }
 
 forall 'k.
-fn valid_origin(&mut cx: Domain!['k], value: Str['k]) -> bool {
+fn valid_origin(@cx: Domain!['k], value: Str['k]) -> bool {
     let start = if value.starts_with(&cx, Str::from_static(&cx, "https://")) { 8usize }
         else if value.starts_with(&cx, Str::from_static(&cx, "http://")) { 7usize }
         else { return false; };
@@ -64,8 +64,8 @@ fn valid_origin(&mut cx: Domain!['k], value: Str['k]) -> bool {
 }
 
 forall 'k.
-fn absolute(&mut cx: Domain!['k], origin: Str['k], base: Str['k], target: Str['k]) -> Str['k] {
+fn absolute(@cx: Domain!['k], origin: Str['k], base: Str['k], target: Str['k]) -> Str['k] {
     if target.is_empty() || target.byte_or_zero(&cx, 0usize) != b'/'
         || target.byte_or_zero(&cx, 1usize) == b'/' { return target; }
-    Buffer!::new().write(&cx, origin).write(&cx, prefix(&mut cx, base, target)).save(&mut cx)
+    Buffer!::new().write(&cx, origin).write(&cx, prefix(@cx, base, target)).save(@cx)
 }

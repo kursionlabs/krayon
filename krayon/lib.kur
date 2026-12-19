@@ -54,7 +54,7 @@ fn main(args: Args) -> i32 {
             }
             root = argument;
         }
-        let result = init(&mut cx, root);
+        let result = init(@cx, root);
         cx.dispose();
         return match result {
             Ok(nothing) => match stdout().write_static("Krayon site created\n").dispose() {
@@ -119,10 +119,10 @@ fn main(args: Args) -> i32 {
     }
     if command.is(&cx, "routes") {
         let result = if have_overlay {
-            if json { routes_json_with_overlay(&mut cx, root, overlay, include_drafts) }
-                else { routes_with_overlay(&mut cx, root, overlay, include_drafts) }
-        } else if json { routes_json_with_drafts(&mut cx, root, include_drafts) }
-            else { routes_with_drafts(&mut cx, root, include_drafts) };
+            if json { routes_json_with_overlay(@cx, root, overlay, include_drafts) }
+                else { routes_with_overlay(@cx, root, overlay, include_drafts) }
+        } else if json { routes_json_with_drafts(@cx, root, include_drafts) }
+            else { routes_with_drafts(@cx, root, include_drafts) };
         cx.dispose();
         return match result {
             Ok(listing) => match stdout().put(listing).dispose() {
@@ -134,12 +134,12 @@ fn main(args: Args) -> i32 {
     }
     let result = if command.is(&cx, "preview") {
         let overlay = if have_overlay { Option::Some.(overlay) } else { Option::None };
-        preview::serve(&mut cx, root, include_drafts, overlay, port.unwrap_or(0))
+        preview::serve(@cx, root, include_drafts, overlay, port.unwrap_or(0))
     } else if command.is(&cx, "check") {
-        if have_overlay { check_with_overlay(&mut cx, root, overlay, include_drafts) }
-            else { check_with_drafts(&mut cx, root, include_drafts) }
-    } else if have_overlay { build_with_overlay(&mut cx, root, overlay, include_drafts) }
-        else { build_with_drafts(&mut cx, root, include_drafts) };
+        if have_overlay { check_with_overlay(@cx, root, overlay, include_drafts) }
+            else { check_with_drafts(@cx, root, include_drafts) }
+    } else if have_overlay { build_with_overlay(@cx, root, overlay, include_drafts) }
+        else { build_with_drafts(@cx, root, include_drafts) };
     cx.dispose();
     match result {
         Ok(nothing) => 0i32,

@@ -18,32 +18,32 @@ extern "C" fn mkdtemp(template: *u8) -> *u8;
 extern "C" fn uv_chdir(path: *u8) -> i32;
 
 forall 'k.
-fn workspace(&mut cx: Domain!['k]) -> Result[Str['k], Buffer!] {
+fn workspace(@cx: Domain!['k]) -> Result[Str['k], Buffer!] {
     let fallback = Str::from_static(&cx, "/tmp");
     let directory = match variable(&cx, Str::from_static(&cx, "TMPDIR")) {
         Some(value) => {
-            let path = value.save(&mut cx);
+            let path = value.save(@cx);
             if path.is_empty() { fallback } else { path }
         },
         None => fallback,
     };
-    let parent = real_path(&mut cx, directory)?;
+    let parent = real_path(@cx, directory)?;
     let mut template = Buffer!::new().write(&cx, parent).write_static("/krayon-preview-XXXXXX").write_byte(0);
-    let len = &template.len() - 1;
-    let path = unsafe mkdtemp(unsafe &template.as_ptr());
+    let len = template.&len() - 1;
+    let path = unsafe mkdtemp(unsafe template.&as_ptr());
     if is_null(path) {
         template.dispose();
         return Result::Err.(f"krayon: cannot create preview workspace\n");
     }
-    Result::Ok.(template.truncate(len).save(&mut cx))
+    Result::Ok.(template.truncate(len).save(@cx))
 }
 
 /// Serves the current directory. Runs inside the runner, so it cannot borrow the
 /// arena; the caller prepares the owned buffers it needs.
-fn run_server(&mut runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
+fn run_server(@runner: Runner!, port: u16, directory: Buffer!, suffix: Buffer!) -> Result[(), Buffer!] {
     let mut directory = directory;
     let mut suffix = suffix;
-    let (listener, port) = match run(&mut runner, listen(port)).result() {
+    let (listener, port) = match run(@runner, listen(port)).result() {
         Ok(opened) => opened,
         Err(code) => {
             directory.dispose();
@@ -51,46 +51,46 @@ fn run_server(&mut runner: Runner!, port: u16, directory: Buffer!, suffix: Buffe
             return Result::Err.(f"krayon: cannot bind preview on port {port} (libuv error {code})\n");
         },
     };
-    let status = unsafe uv_chdir(unsafe &directory.as_ptr());
+    let status = unsafe uv_chdir(unsafe directory.&as_ptr());
     directory.dispose();
     if status < 0 {
         suffix.dispose();
-        run(&mut runner, close_listener(listener));
+        run(@runner, close_listener(listener));
         return Result::Err.(f"krayon: cannot enter preview output (libuv error {status})\n");
     }
-    let suffix_len = &suffix.len();
+    let suffix_len = suffix.&len();
     let announcement = unsafe Buffer!::new().write_static("Preview at http://127.0.0.1:")
-        .put(port as u64).write_raw(unsafe &suffix.as_ptr(), suffix_len);
+        .put(port as u64).write_raw(unsafe suffix.&as_ptr(), suffix_len);
     suffix.dispose();
     let wrote = match stdout().put(announcement).dispose() {
         Ok(done) => true,
         Err(e) => { e.dispose(); false },
     };
     if !wrote {
-        run(&mut runner, close_listener(listener));
+        run(@runner, close_listener(listener));
         return Result::Err.(f"krayon: cannot write preview URL\n");
     }
-    serve_until_terminated(&mut runner, listener,
-        |&mut lane, &mut request| static_files::serve_from_cwd(&mut lane, &mut request));
+    serve_until_terminated(@runner, listener,
+        |@lane, @request| static_files::serve_from_cwd(@lane, @request));
     Result::Ok.(())
 }
 
 forall 'k.
-fn serve(&mut cx: Domain!['k], root: Str['k], include_drafts: bool,
+fn serve(@cx: Domain!['k], root: Str['k], include_drafts: bool,
     overlay: Option[Str['k]], port: u16) -> Result[(), Buffer!] {
-    let temporary = match workspace(&mut cx) {
+    let temporary = match workspace(@cx) {
         Ok(path) => path,
         Err(message) => return Result::Err.(message),
     };
-    let base = match build_preview(&mut cx, root, temporary, overlay, include_drafts) {
+    let base = match build_preview(@cx, root, temporary, overlay, include_drafts) {
         Ok(base) => base,
-        Err(message) => return Result::Err.(clean_after_error(&mut cx, temporary, message)),
+        Err(message) => return Result::Err.(clean_after_error(@cx, temporary, message)),
     };
     let directory = Buffer!::new().write(&cx, temporary).write_static("/site").write_byte(0);
     let suffix = Buffer!::new().write(&cx, base).write_static("/\n");
-    let result = with_runner(Uvio::new(), |&mut runner| run_server(&mut runner, port, directory, suffix));
+    let result = with_runner(Uvio::new(), |@runner| run_server(@runner, port, directory, suffix));
     match result {
-        Ok(nothing) => remove_tree(&mut cx, temporary),
-        Err(message) => Result::Err.(clean_after_error(&mut cx, temporary, message)),
+        Ok(nothing) => remove_tree(@cx, temporary),
+        Err(message) => Result::Err.(clean_after_error(@cx, temporary, message)),
     }
 }
