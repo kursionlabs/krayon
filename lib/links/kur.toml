@@ -3,7 +3,6 @@ name="links"
 source_root="."
 
 [dependencies.std]
-path="../../../kursal/lib/std"
 
 [dependencies.url]
 path="../url"

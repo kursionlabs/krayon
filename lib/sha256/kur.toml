@@ -3,4 +3,3 @@ name="sha256"
 source_root="."
 
 [dependencies.std]
-path="../../../kursal/lib/std"

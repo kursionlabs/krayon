@@ -3,10 +3,8 @@ name="html"
 source_root="."
 
 [dependencies.std]
-path="../../../kursal/lib/std"
 
 [dependencies.toml]
-path="../../../kursal/lib/toml"
 
 [dependencies.url]
 path="../url"
