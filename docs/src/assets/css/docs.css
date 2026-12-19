@@ -17,6 +17,7 @@
   --tok-type: #086a72;
   --tok-literal: #9a4d24;
   --tok-comment: #657c7d;
+  --tok-attribute: #2f6f9f;
   font-family: system-ui, sans-serif;
   line-height: 1.65;
 }
@@ -40,6 +41,7 @@
   --tok-type: #8bd9db;
   --tok-literal: #ffc399;
   --tok-comment: #afc2bf;
+  --tok-attribute: #8fc4f0;
 }
 
 * { box-sizing: border-box; }
@@ -84,6 +86,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .tok-keyword { color: var(--tok-keyword); font-weight: 700; }
 .tok-type, .tok-label { color: var(--tok-type); }
 .tok-string, .tok-number, .tok-literal { color: var(--tok-literal); }
+.tok-attribute { color: var(--tok-attribute); }
 .tok-comment { color: var(--tok-comment); font-style: italic; }
 .docs-content table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .docs-content th, .docs-content td { padding: 0.5rem 0.7rem; border: 1px solid var(--border); text-align: left; }

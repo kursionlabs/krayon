@@ -26,6 +26,10 @@ fn main() -> i32 {
         Str::from_static(&cx, "let x = 0xffu8 + 0b1010 + 1.5e-2f32; let c = b'\\n'; let s = f\"x {x} {{ok}}\"; 'k"),
         Str::from_static(&cx, "<span class=\"tok-keyword\">let</span> x = <span class=\"tok-number\">0xffu8</span> + <span class=\"tok-number\">0b1010</span> + <span class=\"tok-number\">1.5e-2f32</span>; <span class=\"tok-keyword\">let</span> c = <span class=\"tok-literal\">b'\\n'</span>; <span class=\"tok-keyword\">let</span> s = <span class=\"tok-string\">f&quot;x {x} {{ok}}&quot;</span>; <span class=\"tok-label\">'k</span>"),
         false);
+    let (lends, no_comment3) = same(@cx,
+        Str::from_static(&cx, "fn f(@self, @x: u8) { a.@tick(); b.&peek(); #[inline(always)] g(@|n| n); }"),
+        Str::from_static(&cx, "<span class=\"tok-keyword\">fn</span> f(<span class=\"tok-attribute\">@self</span>, <span class=\"tok-attribute\">@x</span>: <span class=\"tok-type\">u8</span>) { a.<span class=\"tok-attribute\">@</span>tick(); b.&amp;peek(); <span class=\"tok-attribute\">#[inline(always)]</span> g(<span class=\"tok-attribute\">@</span>|n| n); }"),
+        false);
     let (start_comment, in_comment) = same(@cx,
         Str::from_static(&cx, "/* a comment"),
         Str::from_static(&cx, "<span class=\"tok-comment\">/* a comment</span>"), false);
@@ -46,7 +50,7 @@ fn main() -> i32 {
         },
         Err(message) => false,
     };
-    let result = if words && !no_comment && literal && !no_comment2 &&
+    let result = if words && !no_comment && literal && !no_comment2 && lends && !no_comment3 &&
         start_comment && in_comment && end_comment && !ended && quoted && !quoted_comment && fenced {
         0i32
     } else { 1i32 };

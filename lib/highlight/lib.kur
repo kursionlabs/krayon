@@ -177,6 +177,22 @@ fn kursal_line_state(&cx: Domain!['k], line: Str['k], in_comment: bool) -> (Buff
             while letter(at(&cx, line, end)) || digit(at(&cx, line, end)) { end = end + 1usize; }
             out = marked(&cx, out, "label", line.slice(i, end));
             i = end;
+        } else if c == b'@' {
+            // An exclusive lend. On a place or receiver it reads as one unit with the name,
+            // except after a dot, where the name is the method being called.
+            let after_dot = i > 0usize && at(&cx, line, i - 1usize) == b'.';
+            let mut end = i + 1usize;
+            if !after_dot && letter(at(&cx, line, end)) {
+                while letter(at(&cx, line, end)) || digit(at(&cx, line, end)) { end = end + 1usize; }
+            }
+            out = marked(&cx, out, "attribute", line.slice(i, end));
+            i = end;
+        } else if c == b'#' && at(&cx, line, i + 1usize) == b'[' {
+            let mut end = i + 2usize;
+            while end < line.len() && at(&cx, line, end) != b']' { end = end + 1usize; }
+            if end < line.len() { end = end + 1usize; }
+            out = marked(&cx, out, "attribute", line.slice(i, end));
+            i = end;
         } else if letter(c) {
             let mut end = i + 1usize;
             while letter(at(&cx, line, end)) || digit(at(&cx, line, end)) { end = end + 1usize; }
