@@ -22,6 +22,7 @@ use url::{prefix, valid_origin};
 use sha256::{digest_hex, digest_file, new_hash, hash_bytes, finish_hash};
 use shim::path::{join, parent, basename};
 use shim::fs::{CreateDirErrorKind!, create_dir_all};
+use std::hash::Seed;
 
 extern "C" fn getpid() -> i32;
 
@@ -36,7 +37,7 @@ struct Config {
     base_path: Str['k],
     origin: Str['k],
     exclude: ArenaVec[Str['k], 'k],
-    definitions: ArenaMap[Str['k], TomlValue['k], 'k],
+    definitions: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
 }
 
 forall 'k.
@@ -47,24 +48,24 @@ struct Build {
     layouts_rel: Str['k],
     assets: Str['k],
     fingerprint_assets: bool,
-    asset_urls: ArenaMap[Str['k], Str['k], 'k],
+    asset_urls: ArenaMap[Str['k], Str['k], Seed, 'k],
     data_dir: Str['k],
     base_path: Str['k],
     origin: Str['k],
     include_drafts: bool,
     exclude: ArenaVec[Str['k], 'k],
-    site_data: ArenaMap[Str['k], TomlValue['k], 'k],
-    definitions: ArenaMap[Str['k], TomlValue['k], 'k],
+    site_data: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    definitions: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
     config_file: Str['k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k],
-    navigation: ArenaMap[Str['k], TomlValue['k], 'k],
-    source_urls: ArenaMap[Str['k], Str['k], 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    navigation: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    source_urls: ArenaMap[Str['k], Str['k], Seed, 'k],
     pages: ArenaVec[SourcePage['k], 'k],
     redirects: ArenaVec[Redirect['k], 'k],
     pending_pagination: ArenaVec[PendingPagination['k], 'k],
     stylesheets: ArenaVec[Stylesheet['k], 'k],
-    written: ArenaMap[Str['k], Str['k], 'k],
-    markdown_positions: ArenaMap[Str['k], ArenaMap[usize, usize, 'k], 'k],
+    written: ArenaMap[Str['k], Str['k], Seed, 'k],
+    markdown_positions: ArenaMap[Str['k], ArenaMap[usize, usize, Seed, 'k], Seed, 'k],
 }
 
 forall 'k.
@@ -281,7 +282,7 @@ fn safe_path(@cx: Domain!['k], path: Str['k], absolute: bool) -> bool {
 }
 
 forall 'k.
-fn config_string(@cx: Domain!['k], values: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static], fallback: Str['static]) -> Result[Str['k], Buffer!] {
+fn config_string(@cx: Domain!['k], values: ArenaMap[Str['k], TomlValue['k], Seed, 'k], name: Str['static], fallback: Str['static]) -> Result[Str['k], Buffer!] {
     match values.get(&cx, lit(@cx, name)) {
         None => Result::Ok.(lit(@cx, fallback)),
         Some(value) => match value.as_string() {
@@ -483,7 +484,7 @@ fn output_for_url(@cx: Domain!['k], output: Str['k], url: Str['k], source: Str['
 
 forall 'k.
 fn add_aliases(@cx: Domain!['k], build: Build['k], file: Str['k],
-    fields: ArenaMap[Str['k], TomlValue['k], 'k], canonical: Str['k]) -> Result[(), Buffer!] {
+    fields: ArenaMap[Str['k], TomlValue['k], Seed, 'k], canonical: Str['k]) -> Result[(), Buffer!] {
     let aliases = match fields.get(&cx, lit(@cx, "aliases")) {
         None => return Result::Ok.(()),
         Some(value) => match value.as_array() {
@@ -543,7 +544,7 @@ fn write_redirects(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
 }
 
 forall 'k.
-fn layout_name(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k]) -> Result[Option[Str['k]], Buffer!] {
+fn layout_name(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], Seed, 'k]) -> Result[Option[Str['k]], Buffer!] {
     match data.get(&cx, lit(@cx, "layout")) {
         None => Result::Ok.(Option::None),
         Some(value) => match value.as_string() {
@@ -556,7 +557,7 @@ fn layout_name(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k]) -> 
 }
 
 forall 'k.
-fn site_value(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], path: Str['k]) -> Option[TomlValue['k]] {
+fn site_value(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], Seed, 'k], path: Str['k]) -> Option[TomlValue['k]] {
     var table = data;
     var remaining = path;
     while true {
@@ -581,7 +582,7 @@ fn site_value(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], path
 }
 
 forall 'k.
-fn draft(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], file: Str['k]) -> Result[bool, Buffer!] {
+fn draft(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], Seed, 'k], file: Str['k]) -> Result[bool, Buffer!] {
     match data.get(&cx, lit(@cx, "draft")) {
         None => Result::Ok.(false),
         Some(value) => match value.as_bool() {
@@ -592,7 +593,7 @@ fn draft(@cx: Domain!['k], data: ArenaMap[Str['k], TomlValue['k], 'k], file: Str
 }
 
 forall 'k.
-fn permalink_pattern(@cx: Domain!['k], pattern: Str['k], record: ArenaMap[Str['k], TomlValue['k], 'k],
+fn permalink_pattern(@cx: Domain!['k], pattern: Str['k], record: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
     field_prefix: Str['static])
     -> Result[Str['k], Str['k]] {
     var out = Buffer!::new();
@@ -639,8 +640,8 @@ fn permalink_pattern(@cx: Domain!['k], pattern: Str['k], record: ArenaMap[Str['k
 }
 
 forall 'k.
-fn generated_fields(@cx: Domain!['k], defaults: ArenaMap[Str['k], TomlValue['k], 'k],
-    record: ArenaMap[Str['k], TomlValue['k], 'k]) -> ArenaMap[Str['k], TomlValue['k], 'k] {
+fn generated_fields(@cx: Domain!['k], defaults: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    record: ArenaMap[Str['k], TomlValue['k], Seed, 'k]) -> ArenaMap[Str['k], TomlValue['k], Seed, 'k] {
     let fields = ArenaMap::new(@cx);
     var i = 0usize;
     while i < defaults.positions(&cx) {
@@ -670,8 +671,8 @@ fn generated_fields(@cx: Domain!['k], defaults: ArenaMap[Str['k], TomlValue['k],
 }
 
 forall 'k.
-fn merge_defaults(@cx: Domain!['k], inherited: ArenaMap[Str['k], TomlValue['k], 'k],
-    local: ArenaMap[Str['k], TomlValue['k], 'k]) -> ArenaMap[Str['k], TomlValue['k], 'k] {
+fn merge_defaults(@cx: Domain!['k], inherited: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    local: ArenaMap[Str['k], TomlValue['k], Seed, 'k]) -> ArenaMap[Str['k], TomlValue['k], Seed, 'k] {
     let fields = ArenaMap::new(@cx);
     var i = 0usize;
     while i < inherited.positions(&cx) {
@@ -700,7 +701,7 @@ fn merge_defaults(@cx: Domain!['k], inherited: ArenaMap[Str['k], TomlValue['k], 
 
 forall 'k.
 fn directory_defaults(@cx: Domain!['k], build: Build['k], relative: Str['k],
-    inherited: ArenaMap[Str['k], TomlValue['k], 'k]) -> Result[ArenaMap[Str['k], TomlValue['k], 'k], Buffer!] {
+    inherited: ArenaMap[Str['k], TomlValue['k], Seed, 'k]) -> Result[ArenaMap[Str['k], TomlValue['k], Seed, 'k], Buffer!] {
     let file = join(@cx, join(@cx, build.source, relative), lit(@cx, "_defaults.toml"));
     if !exists_path(@cx, file)? { return Result::Ok.(inherited); }
     let source = load(@cx, file)?;
@@ -815,7 +816,7 @@ fn pagination_url(@cx: Domain!['k], base: Str['k], pattern: Option[PaginationPat
 
 forall 'k.
 fn select_records(@cx: Domain!['k], all: ArenaVec[TomlValue['k], 'k],
-    rules: ArenaMap[Str['k], TomlValue['k], 'k], file: Str['k]) -> Result[ArenaVec[TomlValue['k], 'k], Buffer!] {
+    rules: ArenaMap[Str['k], TomlValue['k], Seed, 'k], file: Str['k]) -> Result[ArenaVec[TomlValue['k], 'k], Buffer!] {
     let all = match rules.get(&cx, lit(@cx, "where")) {
         None => all,
         Some(value) => {
@@ -1029,7 +1030,7 @@ fn render_layout(@cx: Domain!['k], build: Build['k], page: Page['k], content: St
 
 forall 'k.
 fn collect_page(@cx: Domain!['k], build: Build['k], relative: Str['k],
-    defaults: ArenaMap[Str['k], TomlValue['k], 'k]) -> Result[(), Buffer!] {
+    defaults: ArenaMap[Str['k], TomlValue['k], Seed, 'k]) -> Result[(), Buffer!] {
     let file = join(@cx, build.source, relative);
     let source = load(@cx, file)?;
     let is_markdown = relative.ends_with(&cx, lit(@cx, ".md"));
@@ -1127,7 +1128,7 @@ fn collect_page(@cx: Domain!['k], build: Build['k], relative: Str['k],
 
 forall 'k.
 fn strip_source_markers(@cx: Domain!['k], html: Str['k], body_len: usize)
-    -> (Str['k], ArenaMap[usize, usize, 'k]) {
+    -> (Str['k], ArenaMap[usize, usize, Seed, 'k]) {
     let positions = ArenaMap::new(@cx);
     let prefix = lit(@cx, "<!--krayon-md-source:");
     var clean = Buffer!::new();
@@ -1340,7 +1341,7 @@ fn excluded(@cx: Domain!['k], rules: ArenaVec[Str['k], 'k], relative: Str['k], i
 
 forall 'k.
 fn scan_pages(@cx: Domain!['k], build: Build['k], relative: Str['k], depth: usize,
-    inherited: ArenaMap[Str['k], TomlValue['k], 'k]) -> Result[(), Buffer!] {
+    inherited: ArenaMap[Str['k], TomlValue['k], Seed, 'k]) -> Result[(), Buffer!] {
     if depth >= 64usize { return Result::Err.(report(@cx, "source tree too deep", relative)); }
     let defaults = directory_defaults(@cx, build, relative, inherited)?;
     let directory = join(@cx, build.source, relative);
@@ -1461,7 +1462,7 @@ fn scan_assets(@cx: Domain!['k], build: Build['k], relative: Str['k], depth: usi
 
 forall 'k.
 fn fingerprint_stylesheet(@cx: Domain!['k], build: Build['k], url: Str['k],
-    states: ArenaMap[Str['k], u8, 'k], depth: usize) -> Result[(), Buffer!] {
+    states: ArenaMap[Str['k], u8, Seed, 'k], depth: usize) -> Result[(), Buffer!] {
     if depth >= 64usize { return Result::Err.(report(@cx, "CSS dependency tree too deep", url)); }
     match states.get(&cx, url) {
         Some(state) => {
@@ -2226,7 +2227,7 @@ fn check_config_output(@cx: Domain!['k], config: Config['k]) -> Result[(), Buffe
 
 forall 'k.
 fn read_site_data(@cx: Domain!['k], source: Str['k], config: Config['k])
-    -> Result[ArenaMap[Str['k], TomlValue['k], 'k], Buffer!] {
+    -> Result[ArenaMap[Str['k], TomlValue['k], Seed, 'k], Buffer!] {
     let site_file = join(@cx, source, config.data);
     let site_data = if exists_path(@cx, site_file)? {
         let text = load(@cx, site_file)?;
@@ -2251,7 +2252,7 @@ fn read_site_data(@cx: Domain!['k], source: Str['k], config: Config['k])
 
 forall 'k.
 fn new_build(@cx: Domain!['k], root: Str['k], config: Config['k], source: Str['k],
-    output: Str['k], include_drafts: bool, site_data: ArenaMap[Str['k], TomlValue['k], 'k]) -> Build['k] {
+    output: Str['k], include_drafts: bool, site_data: ArenaMap[Str['k], TomlValue['k], Seed, 'k]) -> Build['k] {
     Build.{ source, output, layouts: join(@cx, source, config.layouts), layouts_rel: config.layouts,
         assets: config.assets, fingerprint_assets: config.fingerprint_assets, asset_urls: ArenaMap::new(@cx),
         data_dir: parent(@cx, config.data), base_path: config.base_path, origin: config.origin,

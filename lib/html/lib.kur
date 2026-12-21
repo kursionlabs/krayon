@@ -12,11 +12,12 @@ use toml::parse;
 use toml::value::TomlValue;
 use url::{absolute, prefix};
 use records::{filter_contains, filter_records, sort_records};
+use std::hash::Seed;
 
 forall 'k.
 exposed struct Page {
-    data: ArenaMap[Str['k], TomlValue['k], 'k],
-    source_urls: ArenaMap[Str['k], Str['k], 'k],
+    data: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    source_urls: ArenaMap[Str['k], Str['k], Seed, 'k],
     url: Str['k],
     body: Str['k],
     body_line: usize,
@@ -110,12 +111,12 @@ fn parse_page(@cx: Domain!['k], source: Str['k], url: Str['k]) -> Result[Page['k
 }
 
 forall 'k.
-fn field(@cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static]) -> Option[TomlValue['k]] {
+fn field(@cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], Seed, 'k], name: Str['static]) -> Option[TomlValue['k]] {
     table.get(&cx, lit(@cx, name))
 }
 
 forall 'k.
-fn string_field(@cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], 'k], name: Str['static]) -> Option[Str['k]] {
+fn string_field(@cx: Domain!['k], table: ArenaMap[Str['k], TomlValue['k], Seed, 'k], name: Str['static]) -> Option[Str['k]] {
     match field(@cx, table, name) {
         None => Option::None,
         Some(value) => value.as_string(),
@@ -134,8 +135,8 @@ fn scalar(@cx: Domain!['k], value: TomlValue['k]) -> Option[Str['k]] {
 }
 
 forall 'k.
-fn lookup(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
+fn lookup(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k], page: Page['k],
     bindings: ArenaVec[Binding['k], 'k], expression: Str['k]) -> Option[TomlValue['k]] {
     var path = expression;
     var table = site;
@@ -170,7 +171,7 @@ fn lookup(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 }
 
 forall 'k.
-fn lookup_table(@cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], 'k], path: Str['k]) -> Option[TomlValue['k]] {
+fn lookup_table(@cx: Domain!['k], start: ArenaMap[Str['k], TomlValue['k], Seed, 'k], path: Str['k]) -> Option[TomlValue['k]] {
     var table = start;
     var path = path;
     while true {
@@ -203,8 +204,8 @@ fn literal(@cx: Domain!['k], text: Str['k]) -> Option[Str['k]] {
 }
 
 forall 'k.
-fn resolve(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
+fn resolve(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
     expr: Str['k], content: Str['k]) -> Option[Str['k]] {
     let expr = expr.trim(&cx);
     if expr.is(&cx, "content") || expr.is(&cx, "content | safe") { return Option::Some.(content); }
@@ -341,8 +342,8 @@ fn resolve(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 }
 
 forall 'k.
-fn truth(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
+fn truth(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
     expr: Str['k], content: Str['k]) -> bool {
     let expr = expr.trim(&cx);
     match expr.find(&cx, lit(@cx, " == "), 0usize) {
@@ -572,8 +573,8 @@ fn include_source(@cx: Domain!['k], root: Str['k], name: Str['k]) -> Result[Str[
 }
 
 forall 'k.
-fn query_value(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
+fn query_value(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k], page: Page['k],
     bindings: ArenaVec[Binding['k], 'k], text: Str['k]) -> Option[Str['k]] {
     match literal(@cx, text) {
         Some(value) => Option::Some.(value),
@@ -585,8 +586,8 @@ fn query_value(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 }
 
 forall 'k.
-fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
+fn query_array(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k], page: Page['k],
     bindings: ArenaVec[Binding['k], 'k], expression: Str['k]) -> Result[ArenaVec[TomlValue['k], 'k], Str['k]] {
     let first_pipe = match expression.find_byte(&cx, b'|', 0usize) {
         Some(at) => at,
@@ -780,8 +781,8 @@ fn find_endfor(@cx: Domain!['k], source: Str['k], start: usize) -> Option[(usize
 // rendered content, nested if/else/endif and for/endfor blocks. Unknown substitutions
 // and malformed directives fail the build.
 forall 'k.
-fn render_scope(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
+fn render_scope(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k], page: Page['k], bindings: ArenaVec[Binding['k], 'k],
     includes: ArenaVec[Str['k], 'k], root: Str['k], file: Str['k], source: Str['k], content: Str['k],
     format: TemplateFormat, first_line: usize, first_column: usize, depth: usize) -> Result[Buffer!, Str['k]] {
     if depth >= 64usize { return Result::Err.(template_error(@cx, file, source, 0usize,
@@ -1001,8 +1002,8 @@ fn render_scope(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
 }
 
 forall 'k.
-fn template(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], 'k],
-    collections: ArenaMap[Str['k], TomlValue['k], 'k], page: Page['k],
+fn template(@cx: Domain!['k], site: ArenaMap[Str['k], TomlValue['k], Seed, 'k],
+    collections: ArenaMap[Str['k], TomlValue['k], Seed, 'k], page: Page['k],
     root: Str['k], file: Str['k], source: Str['k], content: Str['k], first_line: usize,
     format: TemplateFormat) -> Result[Buffer!, Str['k]] {
     render_scope(@cx, site, collections, page, ArenaVec::new(@cx), ArenaVec::new(@cx),

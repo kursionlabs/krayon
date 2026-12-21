@@ -9,6 +9,7 @@ use std::str::Str;
 use std::slice::Slice;
 use url::prefix;
 use highlight::render_line_state;
+use std::hash::Seed;
 
 forall 'k.
 exposed struct Heading {
@@ -20,8 +21,8 @@ exposed struct Heading {
 forall 'k.
 struct LinkContext {
     base: Str['k],
-    urls: ArenaMap[Str['k], Str['k], 'k],
-    asset_urls: ArenaMap[Str['k], Str['k], 'k],
+    urls: ArenaMap[Str['k], Str['k], Seed, 'k],
+    asset_urls: ArenaMap[Str['k], Str['k], Seed, 'k],
     fingerprint_assets: bool,
     source: Str['k],
     rendered_source: Str['k],
@@ -635,7 +636,7 @@ fn heading_slug(@cx: Domain!['k], text: Str['k]) -> Str['k] {
 
 forall 'k.
 fn heading(@cx: Domain!['k], out: Buffer!, content: Str['k], mark: Str['k], level: usize,
-    ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], links: LinkContext['k]) -> Result[Buffer!, Str['k]] {
+    ids: ArenaMap[Str['k], bool, Seed, 'k], headings: ArenaVec[Heading['k], 'k], links: LinkContext['k]) -> Result[Buffer!, Str['k]] {
     var out = out;
     var text = content;
     var id = empty(@cx);
@@ -919,7 +920,7 @@ fn loose_list(@cx: Domain!['k], source: Str['k], next: usize,
 
 forall 'k.
 fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkContext['k],
-    ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], depth: usize)
+    ids: ArenaMap[Str['k], bool, Seed, 'k], headings: ArenaVec[Heading['k], 'k], depth: usize)
     -> Result[(Buffer!, usize), Str['k]] {
     let (first, first_after) = next_line(@cx, source, start);
     let (indent, content_indent, ordered) = match list_marker(@cx, first) {
@@ -1047,7 +1048,7 @@ fn render_list(@cx: Domain!['k], source: Str['k], start: usize, links: LinkConte
 
 forall 'k.
 fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
-    ids: ArenaMap[Str['k], bool, 'k], headings: ArenaVec[Heading['k], 'k], depth: usize,
+    ids: ArenaMap[Str['k], bool, Seed, 'k], headings: ArenaVec[Heading['k], 'k], depth: usize,
     tight_item: bool) -> Result[Buffer!, Str['k]] {
     if depth >= 32usize { return Result::Err.(lit(@cx, "Markdown containers nested too deeply")); }
     var out = Buffer!::new();
@@ -1331,7 +1332,7 @@ fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
 
 forall 'k.
 fn markdown(@cx: Domain!['k], source: Str['k], base: Str['k],
-    urls: ArenaMap[Str['k], Str['k], 'k], asset_urls: ArenaMap[Str['k], Str['k], 'k],
+    urls: ArenaMap[Str['k], Str['k], Seed, 'k], asset_urls: ArenaMap[Str['k], Str['k], Seed, 'k],
     fingerprint_assets: bool, current: Str['k], track_sources: bool)
     -> Result[(Buffer!, ArenaVec[Heading['k], 'k]), Str['k]] {
     let headings = ArenaVec::new(@cx);

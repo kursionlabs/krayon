@@ -8,6 +8,7 @@ use std::option::{Option, Result};
 use std::str::Str;
 use std::slice::Slice;
 use url::prefix;
+use std::hash::Seed;
 
 forall 'k.
 exposed struct Document {
@@ -17,7 +18,7 @@ exposed struct Document {
     html: Str['k],
     markdown_body: Option[Str['k]],
     body_line: usize,
-    source_tags: ArenaMap[usize, usize, 'k],
+    source_tags: ArenaMap[usize, usize, Seed, 'k],
 }
 
 forall 'k.
@@ -45,12 +46,12 @@ struct Parsed {
     text: Str['k],
     generated: bool,
     xml: bool,
-    ids: ArenaMap[Str['k], usize, 'k],
+    ids: ArenaMap[Str['k], usize, Seed, 'k],
     duplicate_ids: ArenaVec[DuplicateId['k], 'k],
     targets: ArenaVec[LinkTarget['k], 'k],
     markdown_body: Option[Str['k]],
     body_line: usize,
-    source_offsets: ArenaMap[usize, usize, 'k],
+    source_offsets: ArenaMap[usize, usize, Seed, 'k],
 }
 
 forall 'k.
@@ -722,7 +723,7 @@ fn css_key(@cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_path: Str[
 
 forall 'k.
 fn css_replacement(@cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_path: Str['k],
-    asset_urls: ArenaMap[Str['k], Str['k], 'k]) -> Option[Str['k]] {
+    asset_urls: ArenaMap[Str['k], Str['k], Seed, 'k]) -> Option[Str['k]] {
     let key = match css_key(@cx, value, sheet_url, base_path) {
         Some(found) => found,
         None => return Option::None,
@@ -740,7 +741,7 @@ fn css_replacement(@cx: Domain!['k], value: Str['k], sheet_url: Str['k], base_pa
 
 forall 'k.
 fn css_dependencies(@cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: Str['k],
-    asset_urls: ArenaMap[Str['k], Str['k], 'k]) -> ArenaVec[Str['k], 'k] {
+    asset_urls: ArenaMap[Str['k], Str['k], Seed, 'k]) -> ArenaVec[Str['k], 'k] {
     let targets = ArenaVec::new(@cx);
     scan_css(@cx, css, 0usize, false, targets);
     let dependencies = ArenaVec::new(@cx);
@@ -759,7 +760,7 @@ fn css_dependencies(@cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_pat
 
 forall 'k.
 fn rewrite_css(@cx: Domain!['k], css: Str['k], sheet_url: Str['k], base_path: Str['k],
-    asset_urls: ArenaMap[Str['k], Str['k], 'k]) -> Str['k] {
+    asset_urls: ArenaMap[Str['k], Str['k], Seed, 'k]) -> Str['k] {
     let targets = ArenaVec::new(@cx);
     scan_css(@cx, css, 0usize, false, targets);
     var out = Buffer!::new();
@@ -873,7 +874,7 @@ fn duplicate_id(@cx: Domain!['k], page: Parsed['k], duplicate: DuplicateId['k]) 
 
 forall 'k.
 fn invalid_link(@cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
-    pages: ArenaVec[Parsed['k], 'k], outputs: ArenaMap[Str['k], Str['k], 'k],
+    pages: ArenaVec[Parsed['k], 'k], outputs: ArenaMap[Str['k], Str['k], Seed, 'k],
     root: Str['k], base_path: Str['k], origin: Str['k]) -> bool {
     let target = match link.bases {
         Some(bases) => scoped_target(@cx, page.url, base_path, origin, bases, link.value),
@@ -924,7 +925,7 @@ fn invalid_link(@cx: Domain!['k], page: Parsed['k], link: LinkTarget['k],
 forall 'k.
 fn validate(@cx: Domain!['k], documents: ArenaVec[Document['k], 'k], stylesheets: ArenaVec[Stylesheet['k], 'k],
     xml_documents: ArenaVec[XmlDocument['k], 'k],
-    outputs: ArenaMap[Str['k], Str['k], 'k], root: Str['k], base_path: Str['k], origin: Str['k]) -> Result[(), Buffer!] {
+    outputs: ArenaMap[Str['k], Str['k], Seed, 'k], root: Str['k], base_path: Str['k], origin: Str['k]) -> Result[(), Buffer!] {
     let pages: ArenaVec[Parsed['k], 'k] = ArenaVec::new(@cx);
     var i = 0usize;
     while i < documents.len(&cx) {
