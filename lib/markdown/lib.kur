@@ -1220,6 +1220,17 @@ fn render_blocks(@cx: Domain!['k], source: Str['k], links: LinkContext['k],
             }
             compact_allowed = false;
             out = out.write(&cx, line).write_byte(b'\n');
+            // A comment is a raw block that runs to the line holding `-->`, blank lines,
+            // fences and all.
+            let close = Str::from_static(&cx, "-->");
+            var comment_open = starts(@cx, line, "<!--")
+                && !line.slice(4usize, line.len()).contains(&cx, close);
+            while comment_open && pos < source.len() {
+                let (inner, after) = next_line(@cx, source, pos);
+                out = out.write(&cx, inner).write_byte(b'\n');
+                pos = after;
+                if inner.contains(&cx, close) { comment_open = false; }
+            }
         } else if heading_level(@cx, line) > 0usize {
             if paragraph {
                 if !paragraph_compact { out = out.write_static("</p>\n"); }

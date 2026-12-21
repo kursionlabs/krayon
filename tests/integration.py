@@ -3253,6 +3253,29 @@ class BuildTests(unittest.TestCase):
         self.assertIn(f'<p>At end{slash}</p>', html)
         self.assertNotIn('<br>', html)
 
+    def test_markdown_multiline_html_comments_are_raw_blocks(self):
+        fence = chr(96) * 3
+        (self.site / "src/comments.md").write_text(
+            'Before\n'
+            '<!-- hidden\n'
+            'exposed struct Counter { n: u32 }\n'
+            '\n'
+            'impl Counter { fn tick(@self) -> u32 { 1 } }\n'
+            '-->\n'
+            + fence + 'text\ncode\n' + fence + '\n\n'
+            '<!-- one line -->\n'
+            'After\n\n'
+            '<!-- open\n'
+            'never closed\n')
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        html = (self.site / "dist/comments/index.html").read_text()
+        self.assertIn('<p>Before</p>\n<!-- hidden\nexposed struct Counter { n: u32 }\n\n'
+                      'impl Counter { fn tick(@self) -> u32 { 1 } }\n-->\n'
+                      '<pre><code class="language-text">code\n</code></pre>\n', html)
+        self.assertIn('<!-- one line -->\n<p>After</p>\n<!-- open\nnever closed\n', html)
+        self.assertEqual(html.count('<!--') - html.count('<!--krayon'), 3)
+
     def test_markdown_thematic_breaks_and_list_precedence(self):
         (self.site / "src/thematic-breaks.md").write_text(
             'Before\n'
