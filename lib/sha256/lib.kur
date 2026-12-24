@@ -235,7 +235,7 @@ fn digest_file(@cx: Domain!['k], path: Str['k]) -> Result[Str['k], Error!] {
         };
         if count == 0usize { going = false; }
         else {
-            var exists 'b. (tag, bytes, restore) = chunk.open();
+            var exists 'b. (tag, bytes, restore) = chunk.bind();
             hash = hash_bytes(@cx, hash, &tag, bytes.as_str());
             chunk = restore.discharge(tag).clear();
             if count < 65536usize { going = false; }

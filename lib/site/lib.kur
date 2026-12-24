@@ -1552,7 +1552,7 @@ fn stream_copy(@cx: Domain!['k], source: Str['k], destination: Str['k]) -> Resul
         };
         if count == 0usize { going = false; }
         else {
-            var exists 'b. (tag, bytes, restore) = chunk.open();
+            var exists 'b. (tag, bytes, restore) = chunk.bind();
             output = output.write(&tag, bytes.as_str());
             chunk = restore.discharge(tag).clear();
             if count < 65536usize { going = false; }
@@ -1613,7 +1613,7 @@ fn stream_copy_hashed(@cx: Domain!['k], source: Str['k], destination: Str['k],
         };
         if count == 0usize { going = false; }
         else {
-            var exists 'b. (tag, bytes, restore) = chunk.open();
+            var exists 'b. (tag, bytes, restore) = chunk.bind();
             hash = hash_bytes(@cx, hash, &tag, bytes.as_str());
             output = output.write(&tag, bytes.as_str());
             hashed = hashed.write(&tag, bytes.as_str());
