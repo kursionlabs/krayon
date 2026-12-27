@@ -8,18 +8,24 @@ entry="main"
 
 [dependencies.site]
 path="../lib/site"
+trusted=true
 
 [dependencies.runtime]
 path="../../kable/lib/runtime"
+trusted=true
 
 [dependencies.tcp]
 path="../../kable/lib/tcp"
+trusted=true
 
 [dependencies.uvio]
 path="../../kable/lib/uvio"
+trusted=true
 
 [dependencies.fiber]
 path="../../kable/lib/fiber"
+trusted=true
 
 [dependencies.httpd]
 path="../../kable/lib/httpd"
+trusted=true
