@@ -142,7 +142,7 @@ fn compress(@cx: Domain!['k], hash: Hasher['k]) -> () {
     let previous = hash.state.replace(@cx, 7usize, hash.state.at(&cx, 7usize) + h);
 }
 
-forall 'k, 'b, C where Read[C -> 'b].
+forall C, 'k, 'b where Read[C -> 'b].
 fn hash_bytes(@cx: Domain!['k], hash: Hasher['k], &read: C, bytes: Str['b]) -> Hasher['k] {
     var used = hash.used;
     var total = hash.total;

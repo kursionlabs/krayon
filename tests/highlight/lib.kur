@@ -5,7 +5,7 @@ use std::option::Result;
 use std::process::hash_seed;
 use std::str::Str;
 use highlight::render_line_state;
-use markdown::markdown;
+use markdown::markdown as render_markdown;
 
 forall 'k.
 fn same(@cx: Domain!['k], source: Str['k], expected: Str['k], comment: bool)
@@ -39,7 +39,7 @@ fn main() -> i32 {
     let (quoted, quoted_comment) = same(@cx,
         Str::from_static(&cx, "\"/* not a comment */\" // real comment"),
         Str::from_static(&cx, "<span class=\"tok-string\">&quot;/* not a comment */&quot;</span> <span class=\"tok-comment\">// real comment</span>"), false);
-    let fenced = match markdown(@cx,
+    let fenced = match render_markdown(@cx,
         Str::from_static(&cx, "```kursal\n/* open\nclose */ fn main() {}\n```\n"),
         Str::from_static(&cx, ""), ArenaMap::new(@cx), ArenaMap::new(@cx),
         false, Str::from_static(&cx, "test.md"), false) {

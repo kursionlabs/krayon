@@ -13,7 +13,7 @@ use std::slice::Slice;
 use toml::parse;
 use toml::value::TomlValue;
 use html::{Page, TemplateFormat, parse_page, template, escape_json};
-use markdown::markdown;
+use markdown::markdown as render_markdown;
 use links::{Document, XmlDocument, LinkTarget, Stylesheet, validate, rewrite_css, css_dependencies};
 use json::validate as validate_json;
 use xml::{validate as validate_xml_document, locations as xml_locations};
@@ -1177,7 +1177,7 @@ fn render_page(@cx: Domain!['k], build: Build['k], source: SourcePage['k]) -> Re
         None => original,
     };
     let relative = source.file.slice(build.source.len() + 1usize, source.file.len());
-    let body = if source.is_markdown { match markdown(@cx, page.body, build.base_path, build.source_urls,
+    let body = if source.is_markdown { match render_markdown(@cx, page.body, build.base_path, build.source_urls,
         build.asset_urls, build.fingerprint_assets, relative, true) {
             Ok(result) => {
                 let (html, found) = result;
@@ -1974,7 +1974,7 @@ fn prepare_sources(@cx: Domain!['k], build: Build['k]) -> Result[(), Buffer!] {
             None => (),
             Some(source) => {
                 let relative = entry.file.slice(build.source.len() + 1usize, entry.file.len());
-                let html = match markdown(@cx, source, build.base_path, build.source_urls,
+                let html = match render_markdown(@cx, source, build.base_path, build.source_urls,
                     build.asset_urls, build.fingerprint_assets, relative, false) {
                     Ok(result) => { let (html, headings) = result; html.save(@cx) },
                     Err(message) => return Result::Err.(report_detail(@cx, entry.file, message)),
