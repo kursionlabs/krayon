@@ -2,6 +2,9 @@ use std::fmt::Write;
 use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::str::Str;
+export absolute;
+export prefix;
+export valid_origin;
 
 // Site URLs are stored without the deployment prefix. Keep fragment,
 // relative, protocol-relative, and external links as written.

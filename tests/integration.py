@@ -397,12 +397,12 @@ class BuildTests(unittest.TestCase):
         module = (api_root / "site/index.html").read_text()
         self.assertIn('class="tree-current" aria-current="page" href="/api/site/"',
                       module)
-        config_page = (api_root / "site/struct.Config.html").read_text()
-        self.assertIn('href="/api/site/struct.Config.html" aria-current="page"',
-                      config_page)
-        self.assertIn('class="tree-current" aria-current="location" href="/api/site/"',
-                      config_page)
-        self.assertIn('/assets/api/nav.js', config_page)
+        struct_page = (api_root / "sha256/struct.Hasher.html").read_text()
+        self.assertIn('href="/api/sha256/struct.Hasher.html" aria-current="page"',
+                      struct_page)
+        self.assertIn('class="tree-current" aria-current="location" href="/api/sha256/"',
+                      struct_page)
+        self.assertIn('/assets/api/nav.js', struct_page)
         for dependency in ("std", "core", "alloc", "libc", "toml"):
             self.assertNotIn(f'href="{dependency}/"', api)
             self.assertFalse((api_root / dependency).exists())
@@ -447,9 +447,9 @@ class BuildTests(unittest.TestCase):
         self.assertIn('href="/krayon/assets/api/site.css"', api)
         self.assertIn('src="/krayon/assets/js/theme.js"', api)
         self.assertIn('href="/krayon/">Guides</a>', api)
-        config_page = (docs / "dist/api/site/struct.Config.html").read_text()
-        self.assertIn('href="/krayon/api/site/struct.Config.html" aria-current="page"',
-                      config_page)
+        struct_page = (docs / "dist/api/sha256/struct.Hasher.html").read_text()
+        self.assertIn('href="/krayon/api/sha256/struct.Hasher.html" aria-current="page"',
+                      struct_page)
 
         previous = (docs / "dist/api/index.html").read_bytes()
         layout = docs / "api-theme/src/_includes/api-page.html"

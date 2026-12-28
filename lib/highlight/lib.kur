@@ -3,6 +3,7 @@ use std::arena::Domain!;
 use std::buffer::Buffer!;
 use std::str::Str;
 use std::slice::Slice;
+export render_line_state;
 
 forall 'k.
 fn at(&cx: Domain!['k], text: Str['k], i: usize) -> u8 { text.byte_or_zero(&cx, i) }

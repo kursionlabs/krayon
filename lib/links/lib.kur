@@ -8,6 +8,13 @@ use std::str::Str;
 use std::slice::Slice;
 use url::prefix;
 use std::hash::Seed;
+export Document;
+export LinkTarget;
+export Stylesheet;
+export XmlDocument;
+export css_dependencies;
+export rewrite_css;
+export validate;
 
 forall 'k.
 exposed struct Document {

@@ -12,6 +12,11 @@ use toml::value::TomlValue;
 use url::{absolute, prefix};
 use records::{filter_contains, filter_records, sort_records};
 use std::hash::Seed;
+export Page;
+export TemplateFormat;
+export escape_json;
+export parse_page;
+export template;
 
 forall 'k.
 exposed struct Page {

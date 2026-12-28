@@ -7,6 +7,10 @@ use std::option::{Option, Result};
 use std::str::Str;
 use std::slice::Slice;
 use toml::value::TomlValue;
+export filter_contains;
+export filter_records;
+export scalar;
+export sort_records;
 
 forall 'k.
 struct Entry {

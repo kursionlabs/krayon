@@ -3,6 +3,8 @@ use std::option::{Option, Result};
 use std::str::Str;
 use std::slice::Slice;
 use std::utf8::decode;
+export validate;
+export Error;
 
 exposed struct Error {
     offset: usize,

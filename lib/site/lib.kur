@@ -22,6 +22,19 @@ use sha256::{digest_hex, digest_file, new_hash, hash_bytes, finish_hash};
 use shim::path::{join, parent, basename};
 use shim::fs::{CreateDirErrorKind!, create_dir_all};
 use std::hash::Seed;
+export build_preview;
+export build_with_drafts;
+export build_with_overlay;
+export check_with_drafts;
+export check_with_overlay;
+export clean_after_error;
+export init;
+export real_path;
+export remove_tree;
+export routes_json_with_drafts;
+export routes_json_with_overlay;
+export routes_with_drafts;
+export routes_with_overlay;
 
 extern "C" fn getpid() -> i32;
 

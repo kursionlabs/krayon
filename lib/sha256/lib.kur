@@ -6,6 +6,12 @@ use std::io::{Error!, File!};
 use std::option::{Option, Result};
 use std::str::Str;
 use std::cap::Read;
+export digest_file;
+export digest_hex;
+export finish_hash;
+export hash_bytes;
+export new_hash;
+export Hasher;
 
 forall 'k.
 exposed struct Hasher {

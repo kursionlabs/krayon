@@ -9,6 +9,8 @@ use std::slice::Slice;
 use url::prefix;
 use highlight::render_line_state;
 use std::hash::Seed;
+export markdown;
+export Heading;
 
 forall 'k.
 exposed struct Heading {
