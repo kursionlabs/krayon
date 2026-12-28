@@ -1,4 +1,3 @@
-use std::dispose::Dispose;
 use std::fmt::Write;
 use package::preview;
 use std::arena::Domain!;

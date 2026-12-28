@@ -1,5 +1,4 @@
 //! Builds a private local preview and serves it until the listener joins.
-use std::dispose::Dispose;
 use std::fmt::Write;
 use uvio::Uvio;
 use runtime::{Runner!, run, with_runner};
